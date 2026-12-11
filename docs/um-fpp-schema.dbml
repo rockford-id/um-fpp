@@ -388,8 +388,11 @@ Table fpp_permohonan {
   nik_pemohon varchar(20) [not null]
   nik_approver varchar(20) [not null]
   jenis_permintaan_dana varchar(2) [not null, note: 'CX / UM / EV']
+  jenis_fpp varchar(2) [not null, default: 'B', note: 'B Budget · BM Budget Menyusul (hanya unit ber-Budget Monitoring)']
   fg_budget_monitoring char(1) [not null]
-  tgl_fpp date [not null]
+  tgl_fpp date [not null, note: 'otomatis tanggal hari ini saat dibuat']
+  tgl_budget_lengkap timestamptz [note: 'Budget Menyusul: saat item budget dilengkapi (usage FPP ditulis)']
+  user_budget_lengkap varchar(20)
   kd_mata_uang varchar(5) [not null, default: 'IDR']
   kurs numeric(18,6)
   natura boolean [not null, default: false]
@@ -622,10 +625,40 @@ Table ext.bm_budget_plan {
   Note: 'Budget Monitoring'
 }
 
+Table ext.bm_allocation {
+  allocation_id uuid [pk]
+  no_allocation varchar(50)
+  nm_allocation varchar(100)
+  tipe char(1) [note: 'E: Event']
+  periode_start date [note: 'rentang pemakaian budget; tanggal dokumen harus di dalamnya']
+  periode_end date
+  event_start date
+  event_end date
+  status varchar(2) [note: 'N Baru · A Approved (hanya A yang bisa dipilih)']
+  kd_mst_unit varchar(50) [note: 'pemilik alokasi']
+  Note: 'Budget Monitoring — header alokasi budget event'
+}
+
 Table ext.bm_budget_allocation {
   budget_allocation_id uuid [pk]
-  allocation_id uuid [note: 'bm_allocation tipe E (Event)']
+  allocation_id uuid [ref: > ext.bm_allocation.allocation_id, note: 'bm_allocation tipe E (Event)']
   no_budget_plan uuid
+  nm_budget_allocation varchar(100)
+  thn int
+  bln int
+  qty int
+  satuan varchar(50)
+  harga_satuan numeric(20,2)
+  harga_total numeric(20,2) [note: 'plan baris alokasi; sisa = harga_total - bm_budget_usage']
+  Note: 'Budget Monitoring — rincian alokasi; dipilih baris UM/PJ/FPP berjenis Event'
+}
+
+Table ext.bm_allocation_unit {
+  row_id int [pk]
+  allocation_id uuid [ref: > ext.bm_allocation.allocation_id]
+  kd_mst_unit varchar(50)
+  kd_unit_hrms varchar(50) [note: 'unit yang boleh memakai alokasi (dicocokkan dengan kd_unit dokumen)']
+  Note: 'Budget Monitoring — unit pengguna alokasi (boleh beda mst unit)'
 }
 
 Table ext.bm_budget_usage {

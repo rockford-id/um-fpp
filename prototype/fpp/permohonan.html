@@ -67,6 +67,12 @@
       { label: 'Tgl', render: function (r) { return UI.tgl(r.tgl_fpp); } },
       { label: 'Pemohon', render: function (r) { return UI.esc(UI.nama(r.nik_pemohon)); } },
       { label: 'Jenis Dana', render: function (r) { return UI.esc(JENIS[r.jenis_permintaan_dana] || r.jenis_permintaan_dana); } },
+      { label: 'Jenis FPP', render: function (r) {
+        if (r.fg_budget_monitoring !== 'Y') return '<span class="proto-muted">-</span>';
+        if (r.jenis_fpp !== 'BM') return 'Budget';
+        var belum = !r.tgl_budget_lengkap && r.status !== 'N' && r.status !== 'X';
+        return 'Budget Menyusul' + (belum ? ' <span class="ds-badge ds-badge-warning">Belum dilengkapi</span>' : r.tgl_budget_lengkap ? ' <span class="ds-badge ds-badge-success">Lengkap</span>' : '');
+      } },
       { label: 'Mata Uang', key: 'kd_mata_uang' },
       { label: 'Jumlah Akhir', align: 'right', render: function (r) { return '<span class="proto-mono">' + UI.esc(UI.uang(r.jumlah_akhir, r.kd_mata_uang)) + '</span>'; } },
       { label: 'Status', render: function (r) { return UI.badge(r.status, 'FPP'); } }

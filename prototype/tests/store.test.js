@@ -180,7 +180,8 @@ test('seed: dokumen contoh menutup semua status', () => {
   // outbox gagal menempel pada UM berstatus A; FPP yang sudah diajukan punya usage
   const e = d.outbox.find((o) => o.status === 'E'); assert.equal(d.um.find((u) => u.id === e.dokumen_id).status, 'A');
   assert.equal(e.payload.voucher_key, e.dokumen_id + ':UM_VERIFIKASI:1');
-  for (const f of d.fpp.filter((x) => x.status !== 'N' && x.status !== 'X')) assert.equal(d.usage.filter((u) => u.doc_app === 'FPP' && u.doc_no === f.no_fpp).reduce((s, u) => s + u.harga_total, 0), f.jumlah_akhir, f.no_fpp);
+  // FPP Budget Menyusul yang belum dilengkapi belum memakai budget (usage 0)
+  for (const f of d.fpp.filter((x) => x.status !== 'N' && x.status !== 'X')) assert.equal(d.usage.filter((u) => u.doc_app === 'FPP' && u.doc_no === f.no_fpp).reduce((s, u) => s + u.harga_total, 0), f.jenis_fpp === 'BM' && !f.tgl_budget_lengkap ? 0 : f.jumlah_akhir, f.no_fpp);
 });
 
 test('penyimpanan: peran/flag memakai kunci yang sama dengan header', () => {
@@ -607,4 +608,49 @@ test('Pajak FPP tidak memerlukan COA PPh (fpp_permohonan_dtl tanpa coa_pph)', ()
   // PJ tetap wajib COA PPh
   const x = pjAjukan(1_000_000, [{ dpp: 600_000 }]); as('Kabag', 'PJ', x.id, 'APPROVE'); as('Verifikator', 'PJ', x.id, 'APPROVE');
   assert.match(as('Pengaju', 'PJ', x.id, 'SIM_PAJAK', { pph_per_baris: [{ id: getPJ(x.id).dtl[0].id, pph: 1000 }] }).error, /COA PPh/);
+});
+
+// ---------- 2026-12-11: budget event (bm_allocation), FPP Budget Menyusul, tgl & pemohon terkunci ----------
+test('budget event: hanya alokasi tipe E approved, dalam periode, dan unit terdaftar di bm_allocation_unit', () => {
+  const ids = P.alokasiEvent('SPCK', '2026-12-11').map((a) => a.budget_allocation_id);
+  assert.deepEqual(ids.sort(), ['BA-BZR-01', 'BA-BZR-02', 'BA-JFFF-01', 'BA-JFFF-02', 'BA-JFFF-03']); // Anniversary (status N, unit SMSF) tidak muncul
+  assert.equal(P.alokasiEvent('SPCK', '2027-01-05').length, 0); // di luar periode
+  // realisasi JFFF dari aplikasi lain sama dengan Kartu Kontrol Alokasi BM; UM 14 (A1) memakai 12 jt dari Sirkus & Aktivasi
+  assert.equal(P.sisaBudget({ budget_allocation_id: 'BA-JFFF-02' }), 150_000_000 - 50_000_000 - 12_000_000);
+  const ok = P.simpanFPP(fppDraft({ jenis_permintaan_dana: 'EV', dtl: [{ budget_allocation_id: 'BA-JFFF-03', atas_nama: 'Toko A', dpp: 1_000_000, ppn: 0, meterai: 0 }] }));
+  assert.ok(ok.ok, (ok.errors || []).join());
+  assert.equal(getFPP(ok.id).dtl[0].no_budget_plan, 'BP-EV-03');
+  const anv = P.simpanFPP(fppDraft({ jenis_permintaan_dana: 'EV', dtl: [{ budget_allocation_id: 'BA-ANV-01', atas_nama: 'Toko A', dpp: 1_000_000, ppn: 0, meterai: 0 }] }));
+  assert.equal(anv.ok, false); assert.match(anv.error, /belum di-approve/);
+  const umEv = P.simpanFPP(fppDraft({ jenis_permintaan_dana: 'UM', dtl: [{ budget_allocation_id: 'BA-JFFF-03', atas_nama: 'Toko A', dpp: 1_000_000, ppn: 0, meterai: 0 }] }));
+  assert.equal(umEv.ok, false); assert.match(umEv.error, /hanya untuk jenis permintaan dana Event/);
+});
+
+test('FPP: tgl = hari ini dan pemohon = user login walau draft mengirim nilai lain', () => {
+  const r = P.simpanFPP(fppDraft({ tgl_fpp: '2026-11-01', nik_pemohon: '11002' }));
+  assert.ok(r.ok, (r.errors || []).join());
+  assert.equal(getFPP(r.id).tgl_fpp, '2026-12-11'); assert.equal(getFPP(r.id).nik_pemohon, '11001');
+});
+
+test('FPP Budget Menyusul: tanpa usage saat diajukan; Lengkapi Budget menulis usage + outbox BM', () => {
+  const r = P.simpanFPP(fppDraft({ jenis_fpp: 'BM', dtl: [{ kd_jenis_biaya: 'JB04', atas_nama: 'Toko A', dpp: 2_000_000, ppn: 0, meterai: 0 }] }));
+  assert.ok(r.ok, (r.errors || []).join());
+  assert.equal(getFPP(r.id).dtl[0].no_budget_plan, null); assert.equal(getFPP(r.id).dtl[0].no_coa, '6204.001');
+  assert.equal(P.lengkapiBudgetFPP(r.id, [{ no_budget_plan: 'BP-NC-04' }]).ok, false); // masih draft
+  assert.ok(P.aksi('FPP', r.id, 'AJUKAN').ok);
+  assert.equal(P.db().usage.filter((u) => u.doc_no === r.no_fpp).length, 0);
+  assert.match(P.lengkapiBudgetFPP(r.id, [{ no_budget_plan: 'BP-CX-01' }]).error, /Capex/);
+  const l = P.lengkapiBudgetFPP(r.id, [{ no_budget_plan: 'BP-NC-04' }]);
+  assert.ok(l.ok, l.error);
+  assert.equal(P.sisaBudget({ no_budget_plan: 'BP-NC-04' }), 10_000_000 - 2_000_000);
+  assert.ok(P.db().outbox.some((o) => o.dokumen_id === r.id && o.kejadian === 'BUDGET_FPP'));
+  assert.ok(getFPP(r.id).tgl_budget_lengkap);
+  assert.equal(P.lengkapiBudgetFPP(r.id, [{ no_budget_plan: 'BP-NC-04' }]).ok, false); // sekali saja
+  P.setFlagBM(false);
+});
+
+test('FPP Budget Menyusul tidak tersedia untuk unit tanpa Budget Monitoring', () => {
+  P.setFlagBM(false);
+  const r = P.simpanFPP(fppDraft({ jenis_fpp: 'BM', dtl: [{ kd_jenis_biaya: 'JB04', atas_nama: 'Toko A', dpp: 2_000_000, ppn: 0, meterai: 0 }] }));
+  assert.ok(r.ok, (r.errors || []).join()); assert.equal(getFPP(r.id).jenis_fpp, 'B');
 });

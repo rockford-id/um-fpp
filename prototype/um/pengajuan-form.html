@@ -129,13 +129,11 @@
     return d.master.hakApprove.filter(function (h) { return h.aktif && h.kd_unit === S.kd_unit && h.kd_departemen === S.kd_departemen && h.nik_approver !== S.nik_pembuat && h.nik_approver !== S.nik_pemohon; })
       .map(function (h) { return [h.nik_approver, h.nik_approver + ' — ' + UI.nama(h.nik_approver)]; });
   }
+  // Item budget sesuai jenis permintaan dana; Event = alokasi event Budget Monitoring yang berlaku untuk unit & tanggal dokumen.
   function daftarItem() {
-    var m = Proto.db().master;
-    if (S.jenis_permintaan_dana === 'CX') return m.budget.filter(function (b) { return b.kd_unit === S.kd_unit && b.tipe === 'CX'; }).map(function (b) { return ['P:' + b.no_budget_plan, b.no_budget_plan + ' — ' + b.nm_item]; });
-    if (S.jenis_permintaan_dana === 'UM') return m.budget.filter(function (b) { return b.kd_unit === S.kd_unit && b.tipe === 'NC'; }).map(function (b) { return ['P:' + b.no_budget_plan, b.no_budget_plan + ' — ' + b.nm_item]; });
-    if (S.jenis_permintaan_dana === 'EV') return m.alokasi.filter(function (b) { return b.kd_unit === S.kd_unit; }).map(function (b) { return ['A:' + b.budget_allocation_id, b.budget_allocation_id + ' — ' + b.nm_event]; });
-    return [];
+    return UI.opsiBudget(S.jenis_permintaan_dana, S.kd_unit, S.tgl_pengajuan, S.dtl.map(function (l) { return l.ref; }));
   }
+
   function sisaBaris(l) {
     var r = refObj(l.ref);
     if (!r) return null;

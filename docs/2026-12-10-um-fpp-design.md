@@ -239,6 +239,7 @@ Kolom nomor juga diberi `UNIQUE` sebagai pengaman.
 - Tanggal pengajuan UM tidak bisa dipilih: otomatis tanggal hari ini saat dokumen dibuat (keputusan pemilik, 2026-12-11).
 - "Diminta oleh" tidak bisa dipilih: otomatis user yang login. Pemohon hanya bisa berubah lewat Ubah Kepemilikan oleh Admin (keputusan pemilik, 2026-12-11).
 - Jatuh tempo tidak diisi saat pengajuan. Jatuh tempo terisi otomatis saat Finance menyerahkan dana (tanggal penyerahan + konfigurasi hari jatuh tempo, digeser ke hari kerja). Setelah itu hanya bisa diubah lewat Perpanjangan UM, dan tanggal baru tidak boleh sebelum hari ini (keputusan pemilik, 2026-12-11).
+- FPP mengikuti aturan yang sama: tanggal FPP otomatis hari ini dan "Diminta oleh" otomatis user login (keputusan pemilik, 2026-12-11).
 - Nominal IDR harus bilangan bulat; mata uang lain boleh 2 desimal.
 - Pada baris PJ/FPP, checkbox PPN mengisi otomatis tarif × DPP. Tarif diambil dari konfigurasi.
 - Jumlah akhir baris = DPP + PPN + meterai.
@@ -280,7 +281,23 @@ Isi cetakan mengikuti cetakan lama (§10). Varian kotak tanda tangan per departe
 |---|---|
 | Capex | `bm_budget_plan` dengan item Capex unit |
 | Umum | `bm_budget_plan` dengan item Non Capex unit |
-| Event | Non Capex lewat alokasi event: `bm_allocation` (tipe E) → `bm_budget_allocation` |
+| Event | **Budget event** dari Alokasi Budget Budget Monitoring: `bm_allocation` (tipe E) → `bm_budget_allocation` (baris yang dipilih, disimpan di `budget_allocation_id`) |
+
+**Budget event** (UM, PJ, FPP berjenis Event; keputusan pemilik 2026-12-11, tabel dari Budget Monitoring):
+- `bm_allocation`: header alokasi, `tipe = 'E'`, milik `kd_mst_unit`, punya `periode_start/end` (rentang pemakaian budget) dan `event_start/end` (tanggal event).
+- `bm_budget_allocation`: rincian per budget plan & bulan (`qty × harga_satuan = harga_total`). Baris dokumen memilih salah satunya; `no_budget_plan` ikut dari rincian ini.
+- `bm_allocation_unit`: unit (`kd_unit_hrms`) yang boleh memakai alokasi, boleh beda mst unit.
+- Alokasi bisa dipilih bila: status `A` (approved), tanggal dokumen dalam `periode_start..periode_end`, dan unit dokumen terdaftar di `bm_allocation_unit` (bila belum ada unit pengguna, hanya unit di bawah `kd_mst_unit` pemilik).
+- Sisa = `harga_total` − semua `bm_budget_usage` dengan `budget_allocation_id` itu, termasuk realisasi dari aplikasi lain (sama dengan Kartu Kontrol Alokasi di Budget Monitoring).
+- Jenis Event wajib memakai budget event; budget event tidak boleh dipakai jenis Capex/Umum.
+- Prototype: menu Laporan → Budget Event. Contoh data diselaraskan dengan mockup Budget Monitoring (AL-2026-SPCK-0001 Event JFFF 2026, AL-2026-SPCK-0002 Bazaar UMKM 2026, AL-2026-SMSF-0001 Anniversary Kawasan Bekasi); `periode_end` diperpanjang s/d 2026-12-31 agar bisa dipakai dokumen demo.
+
+**Jenis FPP** (keputusan pemilik 2026-12-11; hanya untuk unit ber-Budget Monitoring, unit lain otomatis Budget):
+
+| Jenis FPP | Saat entry | Setelah diajukan |
+|---|---|---|
+| **Budget** | Setiap baris wajib memilih item budget (sesuai jenis permintaan dana) | Usage FPP ditulis saat Ajukan |
+| **Budget Menyusul** | Baris memakai jenis biaya (COA dari `fpp_jenis_biaya`), tanpa item budget | Pemilik melengkapi item budget per baris (status A0 s/d S). Dicek seperti FPP Budget (jenis dana, budget event, sisa); usage FPP + outbox ditulis saat itu. COA baris tidak berubah |
 
 **Jenis UM** (khusus pengajuan UM):
 
@@ -296,7 +313,7 @@ Isi cetakan mengikuti cetakan lama (§10). Varian kotak tanda tangan per departe
 - Saat PJ selesai (`S`), usage UM **diganti** usage `doc_type = 'PJUM'` sebesar pemakaian riil per item. Usage UM dihapus supaya tidak terhitung dua kali.
 - UM Budget Menyusul: tidak ada usage saat pengajuan; usage `PJUM` ditulis saat PJ diajukan.
 - UM Pembelian: **tidak menulis usage** karena budget sudah dipakai oleh PR di SIPP. UM dan PJ hanya menyimpan referensi PR.
-- FPP: usage `doc_type = 'FPP'` ditulis saat Ajukan dan dihapus saat `X`.
+- FPP: usage `doc_type = 'FPP'` ditulis saat Ajukan dan dihapus saat `X`. FPP Budget Menyusul: usage ditulis saat item budget dilengkapi; bila dokumen dikembalikan lalu disimpan ulang, budget harus dilengkapi lagi.
 - Penulisan ke database budget memakai outbox (§8.3).
 
 **COA baris** diambil dari item budget yang dipilih (`bm_item_non_capex_unit_dtl.no_coa`). Untuk Capex dan unit tanpa budget monitoring, COA diambil dari `*_jenis_biaya`. COA UM karyawan (COA_UMK) tetap dari `cb_mapping`.
@@ -474,6 +491,15 @@ Dihapus dari sistem lama:
 9. `t_sub_unit.fg_budget_monitoring = 'N'` berarti semua pemilihan budget tidak berlaku (UM, PJ, FPP).
 10. Tabel `um_*` / `fpp_*`.
 11. Parameter `aj_voucher_param` UM, PJUM, FPP, JMU (§8.2).
+
+**Diputuskan pemilik (2026-12-11):**
+12. Tanggal dan "Diminta oleh" di UM dan FPP terkunci (hari ini, user login); jatuh tempo UM terisi saat dana diserahkan.
+13. Jenis FPP: Budget dan Budget Menyusul.
+14. UM, PJ, dan FPP berjenis Event menarik budget event dari `bm_allocation`, `bm_budget_allocation`, `bm_allocation_unit`.
+
+**Keputusan saya untuk poin 13–14 (bisa dikoreksi):**
+- Budget Menyusul FPP dilengkapi oleh pemilik dokumen (bukan Finance) kapan saja setelah diajukan sampai selesai; sekali dilengkapi tidak bisa diubah di prototype.
+- Periode alokasi dicek terhadap tanggal dokumen; `kd_unit_hrms` dicocokkan dengan unit dokumen.
 
 **Keputusan saya (bisa dikoreksi):**
 - UM Pembelian memakai budget PR, tanpa memilih item dan tanpa menulis usage.

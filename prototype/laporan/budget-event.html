@@ -1,0 +1,85 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<link rel="icon" href="data:,">
+<title>Budget Event — Prototype UM & FPP</title>
+<link rel="stylesheet" href="../assets/portal-ui/portal-ui.css">
+<link rel="stylesheet" href="../assets/proto/proto.css">
+</head>
+<body data-menu="laporan/budget-event" data-title="Budget Event" data-root="../">
+<template id="page">
+  <div class="ds-page-header">
+    <div class="ds-page-title"><h1>Budget Event</h1><div class="ds-page-subtitle">Alokasi Budget tipe Event dari Budget Monitoring (bm_allocation, bm_budget_allocation, bm_allocation_unit). Hanya dibaca; dipilih di UM, PJ, dan FPP berjenis Event.</div></div>
+  </div>
+  <div class="ds-alert ds-alert-info proto-alert-gap" role="note"><i class="bi bi-info-circle"></i><div>
+    Alokasi bisa dipilih bila: <strong>status A (approved)</strong>, <strong>tanggal dokumen dalam periode</strong>, dan <strong>unit dokumen terdaftar sebagai unit pengguna</strong>.
+    Realisasi dari aplikasi lain (BU/BE/FA) ikut mengurangi sisa, sama dengan Kartu Kontrol Alokasi di Budget Monitoring.
+  </div></div>
+  <div id="isi"></div>
+</template>
+<script src="../assets/proto/data.js"></script>
+<script src="../assets/proto/store.js"></script>
+<script src="../assets/proto/ui.js"></script>
+<script src="../assets/proto/shell.js"></script>
+<script src="../assets/portal-ui/portal-ui.js"></script>
+<script>
+(function () {
+  'use strict';
+  var E = UI.esc;
+  var BLN = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'];
+  function rp(n) { return '<span class="proto-mono">' + E(UI.uang(n, 'IDR')) + '</span>'; }
+  function tautan(u) {
+    var d = Proto.db();
+    if (u.doc_app === 'FPP') { var f = d.fpp.filter(function (x) { return x.no_fpp === u.doc_no; })[0]; if (f) return '<a href="../fpp/permohonan-form.html?id=' + f.id + '">' + E(u.doc_no) + '</a>'; }
+    if (u.doc_app === 'UM') { var m = d.um.filter(function (x) { return x.no_um === u.doc_no; })[0]; if (m) return '<a href="../um/pengajuan-form.html?id=' + m.id + '">' + E(u.doc_no) + '</a>'; }
+    return E(u.doc_no);
+  }
+
+  function render() {
+    var d = Proto.db(), m = d.master, unitLogin = Proto.user().kd_unit, hari = Proto.today();
+    document.getElementById('isi').innerHTML = (m.alokasiEvent || []).map(function (h) {
+      var rinci = m.alokasi.filter(function (a) { return a.allocation_id === h.allocation_id; });
+      var pengguna = (m.alokasiUnit || []).filter(function (x) { return x.allocation_id === h.allocation_id; }).map(function (x) { return x.kd_unit_hrms; });
+      var dipakai = Proto.alokasiEvent(unitLogin, hari).some(function (a) { return rinci.some(function (r) { return r.budget_allocation_id === a.budget_allocation_id; }); });
+      var total = 0, real = 0;
+      var rows = rinci.map(function (a) {
+        var sisa = Proto.sisaBudget({ budget_allocation_id: a.budget_allocation_id }), b = m.budget.filter(function (x) { return x.no_budget_plan === a.no_budget_plan; })[0] || {};
+        total += a.plan; real += a.plan - sisa;
+        return { nama: a.nm_budget_allocation, plan: (b.no_budget ? b.no_budget + ' · ' : '') + (b.nm_item || a.no_budget_plan), bln: BLN[a.bln - 1] + ' ' + a.thn,
+          qty: a.qty, sat: a.satuan, harga: a.harga_satuan, total: a.plan, real: a.plan - sisa, sisa: sisa };
+      });
+      var usage = d.usage.filter(function (u) { return rinci.some(function (a) { return a.budget_allocation_id === u.budget_allocation_id; }); });
+      var st = h.status === 'A' ? '<span class="ds-badge ds-badge-success">A — Approved</span>' : '<span class="ds-badge ds-badge-warning">N — Menunggu approval</span>';
+      var pakai = dipakai ? '<span class="ds-badge ds-badge-info">Bisa dipakai ' + E(unitLogin) + ' hari ini</span>' : '<span class="ds-badge ds-badge-neutral">Tidak bisa dipakai ' + E(unitLogin) + '</span>';
+      return '<section class="ds-section">' +
+        '<div class="ds-section-title"><i class="bi bi-calendar-event"></i> ' + E(h.no_allocation) + ' — ' + E(h.nm_allocation) + ' <span class="ds-section-meta">' + st + ' ' + pakai + '</span></div>' +
+        '<dl class="ds-dl">' +
+          '<dt>Tipe</dt><dd>Event</dd><dt>Mst unit pemilik</dt><dd>' + E(h.kd_mst_unit) + '</dd>' +
+          '<dt>Periode pemakaian</dt><dd>' + E(UI.tgl(h.periode_start)) + ' s/d ' + E(UI.tgl(h.periode_end)) + '</dd>' +
+          '<dt>Tanggal event</dt><dd>' + E(UI.tgl(h.event_start)) + ' s/d ' + E(UI.tgl(h.event_end)) + '</dd>' +
+          '<dt>Unit pengguna</dt><dd>' + E(pengguna.join(', ') || '— (hanya unit di bawah ' + h.kd_mst_unit + ')') + '</dd>' +
+          '<dt>Budget / Realisasi / Sisa</dt><dd>' + rp(total) + ' / ' + rp(real) + ' / ' + rp(total - real) + '</dd>' +
+        '</dl>' +
+        '<div class="proto-scroll">' + UI.tabel([
+          { label: 'Rincian', key: 'nama' }, { label: 'Budget plan', key: 'plan' }, { label: 'Bulan', key: 'bln' },
+          { label: 'Qty', align: 'right', render: function (r) { return E(r.qty.toLocaleString('id-ID')); } }, { label: 'Satuan', key: 'sat' },
+          { label: 'Harga', align: 'right', render: function (r) { return rp(r.harga); } }, { label: 'Budget', align: 'right', render: function (r) { return rp(r.total); } },
+          { label: 'Realisasi', align: 'right', render: function (r) { return rp(r.real); } }, { label: 'Sisa', align: 'right', render: function (r) { return rp(r.sisa); } }
+        ], rows) + '</div>' +
+        '<div class="ds-section-title proto-section-gap"><i class="bi bi-receipt"></i> Realisasi</div>' +
+        UI.tabel([
+          { label: 'Aplikasi', key: 'doc_app' }, { label: 'Tipe', key: 'doc_type' }, { label: 'No dokumen', render: tautan },
+          { label: 'Rincian', render: function (u) { var a = m.alokasi.filter(function (x) { return x.budget_allocation_id === u.budget_allocation_id; })[0]; return E(a ? a.nm_budget_allocation : '-'); } },
+          { label: 'Jumlah', align: 'right', render: function (u) { return rp(u.harga_total); } }
+        ], usage, { empty: 'Belum ada realisasi.' }) +
+        '</section>';
+    }).join('');
+  }
+  window.addEventListener('proto:changed', render);
+  render();
+})();
+</script>
+</body>
+</html>

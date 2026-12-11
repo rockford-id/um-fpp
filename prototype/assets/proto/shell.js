@@ -22,7 +22,8 @@
       { nama: 'JMU', href: 'laporan/jmu.html', menu: 'laporan/jmu' },
       { nama: 'Dokumen Batal', href: 'laporan/batal.html', menu: 'laporan/batal' },
       { nama: 'Saldo Bulanan', href: 'laporan/saldo-bulanan.html', menu: 'laporan/saldo-bulanan' },
-      { nama: 'Konsolidasi', href: 'laporan/konsolidasi.html', menu: 'laporan/konsolidasi' }
+      { nama: 'Konsolidasi', href: 'laporan/konsolidasi.html', menu: 'laporan/konsolidasi' },
+      { nama: 'Budget Event', href: 'laporan/budget-event.html', menu: 'laporan/budget-event' }
     ] },
     { nama: 'Master', icon: 'bi-gear', children: [
       { nama: 'Hak Approve', href: 'master/hak-approve.html', menu: 'master/hak-approve' },

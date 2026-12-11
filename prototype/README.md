@@ -37,6 +37,10 @@ Struktur menu sidebar: **Uang Muka & FPP** (Pengajuan UM, Pertanggungjawaban UM,
 
 Form Pengajuan UM: Tgl = hari ini dan Diminta oleh = user login (tidak bisa dipilih); Jatuh Tempo kosong sampai Finance menyerahkan dana, lalu terisi otomatis dan hanya bisa diubah lewat Perpanjangan UM.
 
+Form FPP: Tgl dan Diminta oleh sama seperti UM. Jenis FPP **Budget** (baris wajib item budget) atau **Budget Menyusul** (baris memakai jenis biaya; setelah diajukan, pemilik melengkapi item budget lewat kolom *Item Budget (menyusul)* lalu **Simpan Budget**). Contoh: FPP 0008 (belum dilengkapi) dan 0009 (sudah).
+
+Jenis permintaan dana **Event** (UM, PJ, FPP) menarik budget event dari Alokasi Budget Budget Monitoring (`bm_allocation` tipe E → `bm_budget_allocation`, unit pengguna `bm_allocation_unit`): hanya alokasi approved, dalam periode, dan unit terdaftar. Lihat menu **Laporan → Budget Event**; contoh data sama dengan mockup Budget Monitoring (Event JFFF 2026, Bazaar UMKM 2026). Contoh dokumen: UM 0014 dan FPP 0007.
+
 | Layar prototype | Route Laravel | Menu `T_MODUL` |
 |---|---|---|
 | `index.html` | `GET /` (beranda portal) | (beranda) |

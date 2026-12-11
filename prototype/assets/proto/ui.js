@@ -507,7 +507,33 @@
     render();
   }
 
-  root.UI = { esc: esc, uang: uang, tgl: tgl, waktu: waktu, nama: nama, badge: badge, stepper: stepper, riwayat: riwayat, tabel: tabel, mintaAlasan: mintaAlasan, hasil: hasil, param: param,
+  // Pilihan item budget per jenis permintaan dana. EV: baris alokasi event (bm_budget_allocation) yang boleh dipakai unit pada tanggal dokumen.
+  // cur: ref terpilih ('P:..' / 'A:..'); bila tidak ada di daftar (mis. dokumen lama di luar periode) tetap ditampilkan agar dokumen terbaca.
+  var BLN = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'];
+  function labelAlokasi(a) {
+    var m = root.Proto.db().master, h = (m.alokasiEvent || []).filter(function (x) { return x.allocation_id === a.allocation_id; })[0] || {};
+    return (h.no_allocation || a.budget_allocation_id) + ' · ' + (h.nm_allocation || '') + ' — ' + (a.nm_budget_allocation || a.nm_event) + ' (' + BLN[(a.bln || 1) - 1] + ' ' + a.thn + ')';
+  }
+  function opsiBudget(jenisDana, unit, tgl, cur) {
+    var m = root.Proto.db().master, r = [];
+    if (jenisDana === 'CX' || jenisDana === 'UM') {
+      var tipe = jenisDana === 'CX' ? 'CX' : 'NC';
+      r = m.budget.filter(function (b) { return b.kd_unit === unit && b.tipe === tipe; }).map(function (b) { return ['P:' + b.no_budget_plan, b.no_budget_plan + ' — ' + b.nm_item]; });
+    } else if (jenisDana === 'EV') {
+      r = root.Proto.alokasiEvent(unit, tgl).map(function (a) {
+        var full = m.alokasi.filter(function (x) { return x.budget_allocation_id === a.budget_allocation_id; })[0];
+        return ['A:' + a.budget_allocation_id, labelAlokasi(full) + ' · sisa ' + uang(a.sisa, 'IDR')];
+      });
+    }
+    [].concat(cur || []).forEach(function (c) {
+      if (!c || r.some(function (o) { return o[0] === c; })) return;
+      var id = c.slice(2), x = c.indexOf('A:') === 0 ? m.alokasi.filter(function (a) { return a.budget_allocation_id === id; })[0] : m.budget.filter(function (b) { return b.no_budget_plan === id; })[0];
+      if (x) r.unshift([c, x.nm_item ? x.no_budget_plan + ' — ' + x.nm_item : labelAlokasi(x)]);
+    });
+    return r;
+  }
+
+  root.UI = { esc: esc, opsiBudget: opsiBudget, labelAlokasi: labelAlokasi, uang: uang, tgl: tgl, waktu: waktu, nama: nama, badge: badge, stepper: stepper, riwayat: riwayat, tabel: tabel, mintaAlasan: mintaAlasan, hasil: hasil, param: param,
     kartuDokumen: kartuDokumen, kosong: kosong, khususAdmin: khususAdmin, noDok: noDok, approveDok: approveDok, kembalikanDok: kembalikanDok, DOK: DOK, deptNama: deptNama,
     hari: hari, telat: telat, akhirBulan: akhirBulan, umOutstandingPada: umOutstandingPada, laporan: laporan, masterCrud: masterCrud,
     kar: kar, tglOk: tglOk, cocokNama: cocokNama, num: num, opsi: opsi, aktifBadge: aktifBadge, yaTidak: yaTidak, saldoPeriode: saldoPeriode };

@@ -141,6 +141,31 @@
   // kecuali: {doc_app, doc_type, doc_no} atau daftarnya — pemakaian dokumen itu sendiri tidak ikut mengurangi sisa.
   function sisaBudget(ref, kecuali) { return sisaDari(load(), ref || {}, kecuali); }
 
+  // Budget event (Budget Monitoring): bm_allocation (tipe E, milik kd_mst_unit) → bm_budget_allocation (master.alokasi, baris yang dipilih dokumen)
+  // → bm_allocation_unit (kd_unit_hrms = unit lain yang boleh memakai, boleh beda mst unit).
+  // Syarat dipakai: tipe E, status A (approved), tanggal dokumen dalam periode_start..periode_end, dan unit dokumen terdaftar di bm_allocation_unit
+  // (bila alokasi belum punya unit pengguna, hanya unit di bawah mst unit pemilik yang boleh memakai).
+  function cekAlokasi(d, alo, unit, tgl) {
+    var h = (d.master.alokasiEvent || []).filter(function (x) { return x.allocation_id === alo.allocation_id; })[0];
+    if (!h || h.tipe !== 'E') return 'bukan alokasi event.';
+    if (h.status !== 'A') return 'alokasi event ' + h.no_allocation + ' belum di-approve di Budget Monitoring.';
+    if (tgl && (tgl < h.periode_start || tgl > h.periode_end)) return 'tanggal dokumen di luar periode alokasi event ' + h.no_allocation + ' (' + h.periode_start + ' s/d ' + h.periode_end + ').';
+    var pengguna = (d.master.alokasiUnit || []).filter(function (x) { return x.allocation_id === h.allocation_id; });
+    var mst = (d.master.unit.filter(function (x) { return x.kd_unit === unit; })[0] || {}).kd_mst_unit;
+    var boleh = pengguna.length ? pengguna.some(function (x) { return x.kd_unit_hrms === unit; }) : mst === h.kd_mst_unit;
+    if (!boleh) return 'unit ' + unit + ' tidak terdaftar sebagai pengguna alokasi event ' + h.no_allocation + '.';
+    return null;
+  }
+  // Daftar baris alokasi event yang boleh dipilih dokumen (untuk dropdown form).
+  function alokasiEvent(unit, tgl) {
+    var d = load();
+    return d.master.alokasi.filter(function (a) { return !cekAlokasi(d, a, unit, tgl); }).map(function (a) {
+      var h = d.master.alokasiEvent.filter(function (x) { return x.allocation_id === a.allocation_id; })[0];
+      return { budget_allocation_id: a.budget_allocation_id, no_allocation: h.no_allocation, nm_allocation: h.nm_allocation, nm_budget_allocation: a.nm_budget_allocation,
+        event_start: h.event_start, event_end: h.event_end, thn: a.thn, bln: a.bln, plan: a.plan, no_coa: a.no_coa, sisa: sisaDari(d, a) };
+    });
+  }
+
   // ---------- limit outstanding ----------
   function limitFor(d, unit, dept, mu) {
     var L = d.master.limit;
@@ -225,7 +250,7 @@
   }
 
   // ---------- validasi & simpan UM ----------
-  var JENIS_DANA = ['CX', 'UM', 'EV'], JENIS_UM = ['NP', 'PB', 'BM'];
+  var JENIS_DANA = ['CX', 'UM', 'EV'], JENIS_UM = ['NP', 'PB', 'BM'], JENIS_FPP = ['B', 'BM'];
 
   function cekNominal(n, mu, label, errors) {
     if (typeof n !== 'number' || isNaN(n)) { errors.push(label + ' harus berupa angka.'); return false; }
@@ -266,13 +291,7 @@
         var total = 0;
         m.dtl.forEach(function (l, i) {
           var no = 'Baris budget ' + (i + 1);
-          var plan = l.no_budget_plan && d.master.budget.filter(function (b) { return b.no_budget_plan === l.no_budget_plan; })[0];
-          var alo = l.budget_allocation_id && d.master.alokasi.filter(function (b) { return b.budget_allocation_id === l.budget_allocation_id; })[0];
-          if (!plan && !alo) e.push(no + ': item budget wajib dipilih.');
-          else if (m.jenis_permintaan_dana === 'EV' && !alo) e.push(no + ': jenis Event harus memakai alokasi event.');
-          else if (m.jenis_permintaan_dana === 'CX' && !(plan && plan.tipe === 'CX')) e.push(no + ': jenis Capex harus memakai item budget Capex.');
-          else if (m.jenis_permintaan_dana === 'UM' && !(plan && plan.tipe === 'NC')) e.push(no + ': jenis Umum harus memakai item budget Non Capex.');
-          else if ((plan || alo).kd_unit !== m.kd_unit) e.push(no + ': item budget bukan milik unit ini.');
+          cekItemBudget(d, l, m.jenis_permintaan_dana, m, no, e);
           if (typeof l.jumlah !== 'number' || !(l.jumlah > 0)) e.push(no + ': jumlah harus lebih dari 0.');
           else { cekNominal(l.jumlah, mu, no + ': jumlah', e); total += l.jumlah; }
         });
@@ -355,14 +374,18 @@
     if (no === '2102.003') return 'Utang PPh Pasal 23';
     return pph ? 'Utang PPh' : no;
   }
-  function cekItemBudget(d, l, jenisDana, unit, no, e) {
+  // doc: { kd_unit, kd_departemen, tgl_pengajuan | tgl_pj | tgl_fpp } — dipakai untuk aturan alokasi event.
+  function cekItemBudget(d, l, jenisDana, doc, no, e) {
     var plan = l.no_budget_plan && d.master.budget.filter(function (b) { return b.no_budget_plan === l.no_budget_plan; })[0];
     var alo = l.budget_allocation_id && d.master.alokasi.filter(function (b) { return b.budget_allocation_id === l.budget_allocation_id; })[0];
+    var unit = doc.kd_unit, ae;
     if (!plan && !alo) e.push(no + ': item budget wajib dipilih.');
-    else if (jenisDana === 'EV' && !alo) e.push(no + ': jenis Event harus memakai alokasi event.');
+    else if (jenisDana === 'EV' && !alo) e.push(no + ': jenis Event harus memakai budget event (alokasi event Budget Monitoring).');
+    else if (jenisDana !== 'EV' && alo) e.push(no + ': budget event hanya untuk jenis permintaan dana Event.');
     else if (jenisDana === 'CX' && !(plan && plan.tipe === 'CX')) e.push(no + ': jenis Capex harus memakai item budget Capex.');
     else if (jenisDana === 'UM' && !(plan && plan.tipe === 'NC')) e.push(no + ': jenis Umum harus memakai item budget Non Capex.');
-    else if ((plan || alo).kd_unit !== unit) e.push(no + ': item budget bukan milik unit ini.');
+    else if (alo && (ae = cekAlokasi(d, alo, unit, doc.tgl_pengajuan || doc.tgl_pj || doc.tgl_fpp))) e.push(no + ': ' + ae);
+    else if (!alo && plan.kd_unit !== unit) e.push(no + ': item budget bukan milik unit ini.');
   }
   // Normalisasi baris PJ/FPP. Bila unit tanpa budget monitoring, referensi budget dibuang dan COA dari jenis biaya.
   // PJ dari UM Pembelian: COA diambil dari baris PR (data_pr) milik PR yang dirujuk um_pengajuan_pr_id.
@@ -442,7 +465,7 @@
     pj.dtl.forEach(function (l, i) {
       var no = 'Baris ' + (i + 1);
       cekBarisNominal(l, mu, no, e);
-      if (fg === 'Y' && um.jenis_um !== 'PB') cekItemBudget(d, l, pj.jenis_permintaan_dana, pj.kd_unit, no, e);
+      if (fg === 'Y' && um.jenis_um !== 'PB') cekItemBudget(d, l, pj.jenis_permintaan_dana, pj, no, e);
       if (um.jenis_um === 'PB' && !(um.pr || []).some(function (p) { return p.id && p.id === l.um_pengajuan_pr_id; })) e.push(no + ': baris UM Pembelian harus berasal dari PR/SPK UM ini.');
       cekCoaBaris(d, l, fg, no, e, um.jenis_um === 'PB');
       if (wp && !l.kd_proyek) e.push(no + ': proyek wajib diisi untuk departemen ' + namaDept(d, pj.kd_departemen) + '.');
@@ -564,6 +587,8 @@
     if (!m.tgl_fpp) e.push('Tanggal FPP wajib diisi.');
     if (!m.kd_departemen) e.push('Departemen wajib diisi.');
     if (JENIS_DANA.indexOf(m.jenis_permintaan_dana) < 0) e.push('Jenis permintaan dana wajib dipilih.');
+    if (JENIS_FPP.indexOf(m.jenis_fpp) < 0) e.push('Jenis FPP wajib dipilih.');
+    else if (m.jenis_fpp === 'BM' && fg !== 'Y') e.push('Jenis FPP Budget Menyusul tidak tersedia untuk unit tanpa Budget Monitoring.');
     if (!m.keterangan || !String(m.keterangan).trim()) e.push('Keterangan wajib diisi.');
     if (!d.master.kurs[mu]) e.push('Mata uang ' + mu + ' tidak dikenal.');
     cekApproverDok(d, m, pembuat, e);
@@ -575,16 +600,18 @@
     m.dtl.forEach(function (l, i) {
       var no = 'Baris ' + (i + 1);
       cekBarisNominal(l, mu, no, e);
-      if (fg === 'Y') cekItemBudget(d, l, m.jenis_permintaan_dana, m.kd_unit, no, e);
-      cekCoaBaris(d, l, fg, no, e, false);
+      if (fg === 'Y' && m.jenis_fpp !== 'BM') cekItemBudget(d, l, m.jenis_permintaan_dana, m, no, e);
+      cekCoaBaris(d, l, m.jenis_fpp === 'BM' ? 'N' : fg, no, e, false); // Budget Menyusul: COA dari jenis biaya
       if (wp && !l.kd_proyek) e.push(no + ': proyek wajib diisi untuk departemen ' + namaDept(d, m.kd_departemen) + '.');
       if (m.natura && !l.nik_natura) e.push(no + ': karyawan penerima natura wajib dipilih.');
     });
     if (!(m.jumlah_akhir > 0)) e.push('Jumlah akhir harus lebih dari 0.');
     return e;
   }
+  // FPP memakai budget bila unit ber-Budget Monitoring; jenis Budget Menyusul baru memakai budget setelah item budget dilengkapi.
+  function fppBerBudget(doc) { return doc.fg_budget_monitoring === 'Y' && (doc.jenis_fpp !== 'BM' || !!doc.tgl_budget_lengkap); }
   function cekBudgetFPP(d, doc) {
-    if (doc.fg_budget_monitoring !== 'Y') return null;
+    if (!fppBerBudget(doc)) return null;
     var per = {}, urut = [];
     doc.dtl.forEach(function (l) { var k = refKey(l); if (!per[k]) { per[k] = { ref: l, total: 0, nama: l.nm_item_budget }; urut.push(k); } per[k].total += keIDR(d, l.jumlah_akhir, doc.kd_mata_uang); });
     for (var i = 0; i < urut.length; i++) {
@@ -595,7 +622,7 @@
   }
   function usageFPP(ctx, doc) {
     ctx.hapusUsage('FPP', 'FPP', doc.no_fpp);
-    if (doc.fg_budget_monitoring !== 'Y') return;
+    if (!fppBerBudget(doc)) return;
     var idr = doc.dtl.map(function (l) { return keIDR(ctx.d, l.jumlah_akhir, doc.kd_mata_uang); });
     doc.dtl.forEach(function (l, i) { ctx.tambahUsage('FPP', 'FPP', doc.no_fpp, l, idr[i]); });
     ctx.outbox('FPP', doc, 'BM', 'BUDGET_FPP', { aksi: 'TULIS', doc_app: 'FPP', doc_type: 'FPP', doc_no: doc.no_fpp,
@@ -616,10 +643,15 @@
     var unit = ada ? ada.kd_unit : (draft.kd_unit || u.kd_unit);
     var fg = ada ? ada.fg_budget_monitoring : (unitFlag(unit) ? 'Y' : 'N');
     function pilih(k, def) { return draft[k] !== undefined ? draft[k] : (ada && ada[k] !== undefined ? ada[k] : def); }
-    var m = { kd_unit: unit, kd_departemen: pilih('kd_departemen', u.kd_departemen), nik_pemohon: pilih('nik_pemohon', u.nik), nik_approver: pilih('nik_approver', ''),
-      jenis_permintaan_dana: pilih('jenis_permintaan_dana', ''), tgl_fpp: pilih('tgl_fpp', today()), kd_mata_uang: pilih('kd_mata_uang', 'IDR'),
+    var m = { kd_unit: unit, kd_departemen: pilih('kd_departemen', u.kd_departemen),
+      nik_pemohon: ada ? ada.nik_pemohon : u.nik /* = user login; berubah hanya lewat Ubah Kepemilikan */, nik_approver: pilih('nik_approver', ''),
+      jenis_permintaan_dana: pilih('jenis_permintaan_dana', ''), jenis_fpp: pilih('jenis_fpp', 'B'),
+      tgl_fpp: ada ? ada.tgl_fpp : today() /* selalu tanggal hari ini saat dibuat */, kd_mata_uang: pilih('kd_mata_uang', 'IDR'),
       natura: !!pilih('natura', false), keterangan: pilih('keterangan', '') };
-    m.dtl = (pilih('dtl', []) || []).map(function (l, i) { return normBaris(d, l, fg, i, 'FPP'); });
+    if (fg !== 'Y') m.jenis_fpp = 'B';
+    m.tgl_budget_lengkap = null; m.user_budget_lengkap = null; // disimpan ulang (N/RT): budget menyusul dilengkapi lagi setelah diajukan
+    // Budget Menyusul: baris tanpa item budget (COA dari jenis biaya); item budget dilengkapi kemudian lewat lengkapiBudgetFPP.
+    m.dtl = (pilih('dtl', []) || []).map(function (l, i) { return normBaris(d, l, m.jenis_fpp === 'BM' ? 'N' : fg, i, 'FPP'); });
     var t = { dpp: 0, ppn: 0, met: 0, akhir: 0 };
     m.dtl.forEach(function (l) { t.dpp += l.dpp || 0; t.ppn += l.ppn || 0; t.met += l.meterai || 0; t.akhir += l.jumlah_akhir || 0; });
     m.total_dpp = rapi(t.dpp); m.total_ppn = rapi(t.ppn); m.total_meterai = rapi(t.met); m.total_pph = 0; m.jumlah_akhir = rapi(t.akhir);
@@ -629,7 +661,7 @@
     if (!doc) {
       doc = { id: nextId(d, 'fpp'), no_fpp: nextNo('FPP', { kd_unit: unit, tgl: m.tgl_fpp }), kd_unit: unit,
         kd_lokasi: (d.master.unit.filter(function (x) { return x.kd_unit === unit; })[0] || {}).kd_lokasi || '', nik_pembuat: u.nik, fg_budget_monitoring: fg, kurs: null,
-        cek_pajak: true, status: 'N', catatan_return: null, template_cetak_id: null, created_at: now, created_by: u.nik };
+        cek_pajak: true, status: 'N', catatan_return: null, template_cetak_id: null, tgl_budget_lengkap: null, user_budget_lengkap: null, created_at: now, created_by: u.nik };
       ['user_submit', 'tgl_submit', 'user_approve_kabag', 'tgl_approve_kabag', 'user_approve_verifikasi', 'tgl_approve_verifikasi', 'tgl_pajak_selesai', 'user_return', 'tgl_return',
         'user_batal', 'tgl_batal', 'cb_transaksi_id', 'no_bukti', 'tgl_bukti', 'tgl_penyerahan', 'tgl_posting_gl', 'tgl_sinkron_terakhir'].forEach(function (k) { doc[k] = null; });
       d.fpp.push(doc);
@@ -640,6 +672,40 @@
     ctx.riwayat('FPP', doc, 'SIMPAN', ada ? doc.status : null, doc.status);
     save();
     return { ok: true, id: doc.id, no_fpp: doc.no_fpp, errors: [] };
+  }
+
+  // FPP Budget Menyusul: pemilik melengkapi item budget per baris setelah FPP diajukan (status A0 s/d S, bukan RT/X).
+  // Dicek seperti FPP berbudget (jenis dana, alokasi event, sisa); usage FPP + outbox BUDGET_FPP ditulis saat itu. COA baris tidak berubah.
+  var STATUS_LENGKAPI = ['A0', 'A1', 'P0', 'K0', 'S'];
+  function lengkapiBudgetFPP(id, refs) {
+    var d = load(), u = user();
+    function gagal(m) { return { ok: false, error: m, errors: [m] }; }
+    if (peran() !== 'Pengaju') return gagal('Hanya Pengaju yang dapat melengkapi budget FPP.');
+    var doc = d.fpp.filter(function (x) { return x.id === id; })[0];
+    if (!doc) return gagal('Dokumen FPP tidak ditemukan.');
+    if (doc.nik_pembuat !== u.nik && doc.nik_pemohon !== u.nik) return gagal('Dokumen ini bukan milik Anda.');
+    if (doc.fg_budget_monitoring !== 'Y' || doc.jenis_fpp !== 'BM') return gagal('Hanya FPP jenis Budget Menyusul yang dilengkapi budgetnya.');
+    if (doc.tgl_budget_lengkap) return gagal('Budget FPP ini sudah dilengkapi.');
+    if (STATUS_LENGKAPI.indexOf(doc.status) < 0) return gagal('Budget dapat dilengkapi setelah FPP diajukan (bukan draft, dikembalikan, atau batal).');
+    refs = refs || [];
+    if (refs.length !== doc.dtl.length) return gagal('Item budget wajib dipilih untuk setiap baris.');
+    var e = [], baru = doc.dtl.map(function (l, i) {
+      var r = refs[i] || {}, a = r.budget_allocation_id && d.master.alokasi.filter(function (x) { return x.budget_allocation_id === r.budget_allocation_id; })[0];
+      var bp = r.budget_allocation_id ? (a ? a.no_budget_plan : null) : (r.no_budget_plan || null);
+      var b = bp && d.master.budget.filter(function (x) { return x.no_budget_plan === bp; })[0];
+      var n = clone(l); n.no_budget_plan = bp; n.budget_allocation_id = r.budget_allocation_id || null; n.nm_item_budget = a ? a.nm_event : b ? b.nm_item : null;
+      cekItemBudget(d, n, doc.jenis_permintaan_dana, doc, 'Baris ' + (i + 1), e);
+      return n;
+    });
+    if (e.length) return { ok: false, error: e.join(' '), errors: e };
+    var uji = clone(doc); uji.dtl = baru; uji.tgl_budget_lengkap = 'uji';
+    var eb = cekBudgetFPP(d, uji); if (eb) return gagal(eb);
+    var ctx = makeCtx(d, u);
+    doc.dtl = baru; doc.tgl_budget_lengkap = ctx.now; doc.user_budget_lengkap = u.nik; doc.updated_at = ctx.now; doc.updated_by = u.nik;
+    usageFPP(ctx, doc);
+    ctx.riwayat('FPP', doc, 'LENGKAPI_BUDGET', doc.status, doc.status, baru.map(function (l) { return l.nm_item_budget; }).join('; '));
+    save();
+    return { ok: true, id: doc.id };
   }
 
   // ---------- aturan transisi PJ & FPP ----------
@@ -1131,7 +1197,7 @@
     init: init, reset: reset, db: db,
     peran: peran, setPeran: setPeran, user: user, flagBM: flagBM, setFlagBM: setFlagBM,
     today: today, setToday: setToday, nextNo: nextNo,
-    simpanUM: simpanUM, simpanPJ: simpanPJ, hitungPJ: hitungPJ, simpanFPP: simpanFPP, jurnalJMU: jurnalJMU, cetak: cetak, terbilang: terbilang,
+    simpanUM: simpanUM, simpanPJ: simpanPJ, hitungPJ: hitungPJ, simpanFPP: simpanFPP, lengkapiBudgetFPP: lengkapiBudgetFPP, alokasiEvent: alokasiEvent, jurnalJMU: jurnalJMU, cetak: cetak, terbilang: terbilang,
     setTemplateAktif: setTemplateAktif, aksi: aksi, dok: dok,
     masterSimpan: masterSimpan, masterHapus: masterHapus, ubahKepemilikan: ubahKepemilikan, ulangOutbox: ulangOutbox,
     limitInfo: limitInfo, sisaBudget: sisaBudget, statusLabel: statusLabel, umBelumPJ: umBelumPJ,
