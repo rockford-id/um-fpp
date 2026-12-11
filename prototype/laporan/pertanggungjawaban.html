@@ -1,0 +1,56 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<link rel="icon" href="data:,">
+<title>Laporan Pertanggungjawaban — Prototype UM & FPP</title>
+<link rel="stylesheet" href="../assets/portal-ui/portal-ui.css">
+<link rel="stylesheet" href="../assets/proto/proto.css">
+</head>
+<body data-menu="laporan/pertanggungjawaban" data-title="Laporan Pertanggungjawaban" data-root="../">
+<template id="page">
+  <div class="ds-page-header">
+    <div class="ds-page-title"><h1>Laporan Pertanggungjawaban</h1><div class="ds-page-subtitle">Pertanggungjawaban UM: jumlah UM, total pemakaian, dan sisa. Subtotal per mata uang.</div></div>
+  </div>
+  <section class="ds-section">
+    <div id="isi"></div>
+  </section>
+</template>
+<script src="../assets/proto/data.js"></script>
+<script src="../assets/proto/store.js"></script>
+<script src="../assets/proto/ui.js"></script>
+<script src="../assets/proto/shell.js"></script>
+<script src="../assets/portal-ui/portal-ui.js"></script>
+<script>
+(function () {
+  'use strict';
+  var E = UI.esc;
+
+
+  UI.laporan(document.getElementById('isi'), {
+    filters: [
+      { key: 'dari', label: 'Tgl penyerahan dari', type: 'date' }, { key: 'sampai', label: 'Tgl penyerahan sampai', type: 'date' }, { key: 'nama', label: 'Nama', ph: 'NIK / nama' }
+    ],
+    groupBy: 'kd_mata_uang',
+    cols: [
+      { label: 'No UM', key: 'no_um' }, { label: 'NIK', key: 'nik' }, { label: 'Nama', key: 'nama' },
+      { label: 'Tgl Pengajuan', render: function (r) { return E(UI.tgl(r.tgl_um)); } }, { label: 'Tgl PJ', render: function (r) { return E(UI.tgl(r.tgl_pj)); } },
+      { label: 'Bagian', key: 'dept' }, { label: 'Keperluan', key: 'keperluan' },
+      { label: 'Jumlah UM', key: 'jumlah', sum: true }, { label: 'Total Pemakaian', key: 'pemakaian', sum: true }, { label: 'Sisa', key: 'sisa', sum: true }
+    ],
+    rows: function (f) {
+      var d = Proto.db();
+      return d.pj.filter(function (p) { return p.status !== 'X' && p.status !== 'N'; }).map(function (p) {
+        var u = Proto.dok('UM', p.um_pengajuan_id); if (!u) return null;
+        if ((f.dari || f.sampai) && !UI.tglOk(u.tgl_penyerahan, f.dari, f.sampai)) return null;
+        if (!UI.cocokNama(u.nik_pemohon, f.nama)) return null;
+        return { no_um: u.no_um, nik: u.nik_pemohon, nama: UI.nama(u.nik_pemohon), tgl_um: u.tgl_pengajuan, tgl_pj: p.tgl_pj, dept: UI.deptNama(u.kd_departemen), keperluan: u.keperluan,
+          kd_mata_uang: u.kd_mata_uang, jumlah: u.jumlah, pemakaian: p.total_pemakaian, sisa: p.selisih };
+      }).filter(Boolean);
+    }
+  });
+})();
+</script>
+</body>
+</html>

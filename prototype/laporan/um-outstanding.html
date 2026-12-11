@@ -1,0 +1,70 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<link rel="icon" href="data:,">
+<title>UM Outstanding — Prototype UM & FPP</title>
+<link rel="stylesheet" href="../assets/portal-ui/portal-ui.css">
+<link rel="stylesheet" href="../assets/proto/proto.css">
+</head>
+<body data-menu="laporan/um-outstanding" data-title="UM Outstanding" data-root="../">
+<template id="page">
+  <div class="ds-page-header">
+    <div class="ds-page-title"><h1>UM Outstanding</h1><div class="ds-page-subtitle">UM yang sudah diserahkan dan belum dipertanggungjawabkan. Subtotal per mata uang.</div></div>
+  </div>
+  <section class="ds-section">
+    <div id="isi"></div>
+  </section>
+</template>
+<script src="../assets/proto/data.js"></script>
+<script src="../assets/proto/store.js"></script>
+<script src="../assets/proto/ui.js"></script>
+<script src="../assets/proto/shell.js"></script>
+<script src="../assets/portal-ui/portal-ui.js"></script>
+<script>
+(function () {
+  'use strict';
+  var E = UI.esc;
+
+
+  UI.laporan(document.getElementById('isi'), {
+    filters: [
+      { key: 'dari', label: 'Tgl penyerahan dari', type: 'date' }, { key: 'sampai', label: 'Tgl penyerahan sampai', type: 'date' },
+      { key: 'min', label: 'Jumlah min', type: 'number' }, { key: 'maks', label: 'Jumlah maks', type: 'number' },
+      { key: 'kar', label: 'Karyawan', ph: 'NIK / nama' }, { key: 'bagian', label: 'Bagian', type: 'select', options: UI.opsi.dept('Semua bagian') },
+      { key: 'unit', label: 'Unit', type: 'select', options: UI.opsi.unit('Semua unit') }
+    ],
+    groupBy: 'kd_mata_uang',
+    cols: [
+      { label: 'No UM', key: 'no_um' }, { label: 'Lokasi', key: 'kd_lokasi' },
+      { label: 'No / Tgl Bukti', render: function (r) { return E(r.no_bukti || '-') + ' <span class="proto-muted">' + E(UI.tgl(r.tgl_bukti)) + '</span>'; } },
+      { label: 'NIK', key: 'nik' }, { label: 'Nama', key: 'nama' }, { label: 'HP', render: function (r) { return '<span class="proto-nowrap">' + E(r.hp || '-') + '</span>'; } }, { label: 'Email', key: 'email' },
+      { label: 'Departemen', key: 'dept' }, { label: 'Jatuh Tempo', render: function (r) { return E(UI.tgl(r.jatuh_tempo)); } },
+      { label: 'Mata Uang', key: 'kd_mata_uang' }, { label: 'Jumlah', key: 'jumlah', sum: true },
+      { label: 'Umur', align: 'right', render: function (r) { return E(r.umur) + ' hari'; } },
+      { label: 'Keterlambatan', render: function (r) { return UI.telat(r.jatuh_tempo); } },
+      { label: 'Keterangan', key: 'keterangan' }
+    ],
+    rows: function (f) {
+      var mn = UI.num(f.min), mx = UI.num(f.maks);
+      return Proto.db().um.filter(function (u) {
+        if (u.status !== 'K') return false;
+        if (!UI.tglOk(u.tgl_penyerahan, f.dari, f.sampai)) return false;
+        if (mn !== null && u.jumlah < mn) return false; if (mx !== null && u.jumlah > mx) return false;
+        if (!UI.cocokNama(u.nik_pemohon, f.kar)) return false;
+        if (f.bagian && u.kd_departemen !== f.bagian) return false;
+        if (f.unit && u.kd_unit !== f.unit) return false;
+        return true;
+      }).map(function (u) {
+        var k = UI.kar(u.nik_pemohon);
+        return { no_um: u.no_um, kd_lokasi: u.kd_lokasi, no_bukti: u.no_bukti, tgl_bukti: u.tgl_bukti, nik: u.nik_pemohon, nama: k.nama || u.nik_pemohon, hp: k.hp, email: k.email,
+          dept: UI.deptNama(u.kd_departemen), jatuh_tempo: u.tgl_jatuh_tempo, kd_mata_uang: u.kd_mata_uang, jumlah: u.jumlah,
+          umur: UI.hari(u.tgl_penyerahan, Proto.today()), keterangan: u.keperluan };
+      }).sort(function (a, b) { return a.jatuh_tempo < b.jatuh_tempo ? -1 : 1; });
+    }
+  });
+})();
+</script>
+</body>
+</html>

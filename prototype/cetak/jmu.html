@@ -1,0 +1,55 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<link rel="icon" href="data:,">
+<title>Cetak Jurnal Memorial — Prototype UM & FPP</title>
+<link rel="stylesheet" href="../assets/portal-ui/portal-ui.css">
+<link rel="stylesheet" href="../assets/proto/proto.css">
+</head>
+<body data-menu="approval/verifikasi" data-title="Cetak Jurnal Memorial" data-root="../">
+<template id="page">
+  <div class="no-print" id="bar"></div>
+  <div id="lembar"></div>
+</template>
+<script src="../assets/proto/data.js"></script>
+<script src="../assets/proto/store.js"></script>
+<script src="../assets/proto/ui.js"></script>
+<script src="../assets/proto/cetak.js"></script>
+<script src="../assets/proto/shell.js"></script>
+<script src="../assets/portal-ui/portal-ui.js"></script>
+<script>
+(function () {
+  'use strict';
+  var E = UI.esc, C = Cetak;
+
+  function fields(d) {
+    return [['No Bukti', E(d.no_jmu)], ['Tanggal', E(UI.tgl(d.tgl_jmu))], ['Unit', E(d.kd_unit)], ['Mata Uang', E(d.kd_mata_uang)], ['Keterangan', E(d.keterangan), true]];
+  }
+  function jurnal(d, gaya) {
+    var mu = d.kd_mata_uang, td = 0, tk = 0;
+    (d.dtl || []).forEach(function (l) { td += l.debet || 0; tk += l.kredit || 0; });
+    var nol = function (v) { return v ? E(UI.uang(v, mu)) : '-'; };
+    return '<h2 class="proto-cetak-sub">Jurnal</h2>' + C.tabel([
+      { h: 'Nama Perkiraan', f: function (l) { return E(l.nama_perkiraan || '-'); } },
+      { h: 'No Perkiraan', f: function (l) { return E(l.no_coa || '-'); } },
+      { h: 'Debet', r: true, f: function (l) { return nol(l.debet); } },
+      { h: 'Kredit', r: true, f: function (l) { return nol(l.kredit); } }
+    ], d.dtl || [], [
+      { span: 2, label: 'Total', cells: [E(UI.uang(td, mu)), E(UI.uang(tk, mu))] }
+    ], gaya) + '<p>Total debet ' + (Math.abs(td - tk) < 0.005 ? '=' : '≠') + ' total kredit (' + (Math.abs(td - tk) < 0.005 ? 'seimbang' : 'TIDAK seimbang') + ').</p>';
+  }
+  function boxes(d) { return [['Disetujui', ''], ['Dibukukan', ''], ['Diperiksa', ''], ['Disiapkan', C.namaAtau(d.created_by)]]; }
+  function render_v2026_01(d, ctx) {
+    return C.kop('Jurnal Memorial', d.kd_unit, 'kiri') + C.ulang(ctx) + C.meta(fields(d)) + jurnal(d, 'klasik') + C.ttd(boxes(d)) + C.foot(ctx);
+  }
+  function render_v2028_01(d, ctx) {
+    return C.kop('Jurnal Memorial', d.kd_unit, 'tengah') + C.ulang(ctx) + C.meta(fields(d)) + jurnal(d, 'tipis') + C.ttd(boxes(d)) +
+      '<div class="proto-cetak-bawah">' + C.foot(ctx) + C.qr(d.no_jmu) + '</div>';
+  }
+  Cetak.mulai({ tipe: 'JMU', render: { '2026-01': render_v2026_01, '2028-01': render_v2028_01 } });
+})();
+</script>
+</body>
+</html>

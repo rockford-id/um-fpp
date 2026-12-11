@@ -1,0 +1,76 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<link rel="icon" href="data:,">
+<title>Ubah Kepemilikan — Prototype UM & FPP</title>
+<link rel="stylesheet" href="../assets/portal-ui/portal-ui.css">
+<link rel="stylesheet" href="../assets/proto/proto.css">
+</head>
+<body data-menu="master/ubah-kepemilikan" data-title="Ubah Kepemilikan" data-root="../">
+<template id="page">
+  <div class="ds-page-header">
+    <div class="ds-page-title"><h1>Ubah Kepemilikan</h1><div class="ds-page-subtitle">Alihkan dokumen UM atau FPP yang belum Selesai/Batal ke pengguna lain. Perubahan tercatat di riwayat dokumen.</div></div>
+  </div>
+  <section class="ds-section">
+    <div class="ds-form-grid">
+      <label class="ds-label ds-form-label" for="okDok">Dokumen <span class="ds-required">*</span></label>
+      <div><select class="ds-input" id="okDok"></select></div>
+      <label class="ds-label ds-form-label" for="okUser">User baru <span class="ds-required">*</span></label>
+      <div><select class="ds-input" id="okUser"></select></div>
+      <label class="ds-label ds-form-label" for="okAlasan">Alasan <span class="ds-required">*</span></label>
+      <div><textarea class="ds-input" id="okAlasan" rows="3" placeholder="Tulis alasan perubahan kepemilikan"></textarea></div>
+    </div>
+    <div class="ds-btn-bar proto-lap-bagian"><button type="button" class="ds-btn ds-btn-primary" id="okSimpan"><i class="bi bi-person-check"></i><span>Simpan</span></button></div>
+    <div class="ds-section-title proto-lap-bagian"><i class="bi bi-clock-history"></i> Riwayat perubahan</div>
+    <div id="okRiwayat"></div>
+    <div id="isi"></div>
+  </section>
+</template>
+<script src="../assets/proto/data.js"></script>
+<script src="../assets/proto/store.js"></script>
+<script src="../assets/proto/ui.js"></script>
+<script src="../assets/proto/shell.js"></script>
+<script src="../assets/portal-ui/portal-ui.js"></script>
+<script>
+(function () {
+  'use strict';
+  UI.khususAdmin(); // master: khusus peran Admin (aksi juga ditolak store untuk non-Admin)
+  var E = UI.esc;
+
+  var $ = function (id) { return document.getElementById(id); };
+  function pilihan(el, items, kosong) {
+    var v = el.value;
+    el.innerHTML = '<option value="">' + E(kosong) + '</option>' + items.map(function (x) { return '<option value="' + E(x.v) + '">' + E(x.l) + '</option>'; }).join('');
+    el.value = v;
+  }
+  function render() {
+    var d = Proto.db(), dok = [];
+    d.um.forEach(function (x) { if (x.status !== 'S' && x.status !== 'X') dok.push({ v: 'UM:' + x.id, l: 'UM · ' + x.no_um + ' · ' + UI.nama(x.nik_pemohon) + ' · ' + Proto.statusLabel(x.status, 'UM').label }); });
+    d.fpp.forEach(function (x) { if (x.status !== 'S' && x.status !== 'X') dok.push({ v: 'FPP:' + x.id, l: 'FPP · ' + x.no_fpp + ' · ' + UI.nama(x.nik_pemohon) + ' · ' + Proto.statusLabel(x.status, 'FPP').label }); });
+    pilihan($('okDok'), dok, 'Pilih dokumen');
+    pilihan($('okUser'), d.master.karyawan.map(function (k) { return { v: k.nik, l: k.nik + ' - ' + k.nama }; }), 'Pilih user baru');
+    var rw = d.riwayat.filter(function (r) { return r.aksi === 'UBAH_KEPEMILIKAN'; }).sort(function (a, b) { return String(b.created_at).localeCompare(String(a.created_at)); });
+    $('okRiwayat').innerHTML = UI.tabel([
+      { label: 'Waktu', render: function (r) { return E(UI.waktu(r.created_at)); } },
+      { label: 'Dokumen', render: function (r) { return E(r.dokumen_tipe + ' ' + UI.noDok(r.dokumen_tipe, r.dokumen_id)); } },
+      { label: 'Oleh', render: function (r) { return E(UI.nama(r.created_by)); } }, { label: 'Perubahan', render: function (r) { return E(r.catatan || '-'); } }
+    ], rw, { empty: 'Belum ada perubahan kepemilikan' });
+  }
+  $('okSimpan').addEventListener('click', function () {
+    var dok = $('okDok').value, user = $('okUser').value, alasan = $('okAlasan').value.trim();
+    if (!dok || !user) { Portal.notify.error('Data belum lengkap', { message: 'Pilih dokumen dan user baru.' }); return; }
+    if (!alasan) { Portal.notify.error('Data belum lengkap', { message: 'Alasan wajib diisi.' }); return; }
+    var p = dok.split(':');
+    Portal.confirm({ title: 'Ubah kepemilikan?', message: 'Dokumen ' + UI.noDok(p[0], +p[1]) + ' akan dialihkan ke ' + UI.nama(user) + '.' }).then(function (ok) {
+      if (!ok) return;
+      if (UI.hasil(Proto.ubahKepemilikan(p[0], +p[1], user, alasan), 'Kepemilikan dokumen diubah.')) { $('okAlasan').value = ''; $('okDok').value = ''; $('okUser').value = ''; }
+    });
+  });
+  window.addEventListener('proto:changed', render);
+  render();
+})();
+</script>
+</body>
+</html>

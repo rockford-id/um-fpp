@@ -1,0 +1,110 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<link rel="icon" href="data:,">
+<title>Beranda — Prototype UM & FPP</title>
+<link rel="stylesheet" href="assets/portal-ui/portal-ui.css">
+<link rel="stylesheet" href="assets/proto/proto.css">
+</head>
+<body data-menu="beranda" data-title="Beranda" data-root="">
+<template id="page">
+  <div class="ds-page-header"><div class="ds-page-title"><h1>Beranda</h1><div class="ds-page-subtitle" id="sapa"></div></div></div>
+  <div class="proto-stats" id="kartu"></div>
+  <div class="proto-layout">
+    <section class="ds-section">
+      <div class="ds-section-title">Dokumen saya terbaru</div>
+      <div id="terbaru"></div>
+    </section>
+    <section class="ds-section">
+      <div class="ds-section-title">Skenario demo</div>
+      <p class="proto-muted">Alur ujung-ke-ujung dari pengajuan UM sampai terbit JMU. Ganti peran di header sesuai langkah.</p>
+      <ol class="proto-skenario">
+        <li><a href="um/pengajuan-form.html">Pengaju membuat dan mengajukan UM</a></li>
+        <li><a href="approval/kabag.html">Kabag me-Return dengan alasan; alasan muncul di form pengaju</a></li>
+        <li><a href="um/pengajuan.html">Pengaju mengajukan ulang</a></li>
+        <li><a href="approval/kabag.html">Kabag Approve</a>, lalu <a href="approval/verifikasi.html">Verifikator Approve</a></li>
+        <li><a href="simulasi/eksternal.html">Simulasi: BK, lalu Serah</a>; status menjadi Outstanding dengan jatuh tempo terisi</li>
+        <li><a href="um/pj.html">Pengaju membuat PJ dengan selisih 0, lalu Ajukan</a></li>
+        <li><a href="approval/kabag.html">Kabag Approve</a>, <a href="approval/verifikasi.html">Verifikator Approve</a>; status PJ menjadi Menunggu Pajak</li>
+        <li><a href="simulasi/eksternal.html">Simulasi Pajak dengan PPh</a>, lalu <a href="approval/verifikasi.html">Verifikator Proses</a>; terbit JMU, PJ dan UM Selesai</li>
+        <li><a href="laporan/jmu.html">Periksa hasilnya di laporan JMU</a></li>
+      </ol>
+    </section>
+  </div>
+</template>
+<script src="assets/proto/data.js"></script>
+<script src="assets/proto/store.js"></script>
+<script src="assets/proto/ui.js"></script>
+<script src="assets/proto/shell.js"></script>
+<script src="assets/portal-ui/portal-ui.js"></script>
+<script>
+(function () {
+  'use strict';
+  var E = UI.esc;
+  var $ = function (id) { return document.getElementById(id); };
+
+  function milik(x, u) { return x.nik_pembuat === u.nik || x.nik_pemohon === u.nik; }
+
+  function kartu(label, nilai, ikon, href, sub) {
+    return '<a class="ds-stat-card proto-stat-link" href="' + E(href) + '"><div class="ds-stat-label"><i class="bi ' + ikon + '"></i> ' + E(label) +
+      '</div><div class="ds-stat-value">' + nilai + '</div><div class="ds-stat-delta proto-muted">' + E(sub) + '</div></a>';
+  }
+
+  function hitung(d, u, peran, t) {
+    var umK = d.um.filter(function (x) { return x.status === 'K' && milik(x, u); });
+    if (peran === 'Pengaju') {
+      var draft = [].concat(d.um, d.pj, d.fpp).filter(function (x) { return milik(x, u) && (x.status === 'N' || x.status === 'RT'); }).length;
+      var perlu = Proto.umBelumPJ().filter(function (x) { return milik(x, u); }).length; // definisi tunggal "belum PJ" di store
+      var lewat = umK.filter(function (x) { return x.tgl_jatuh_tempo && x.tgl_jatuh_tempo < t; }).length;
+      return [
+        kartu('Draft / Dikembalikan', draft, 'bi-pencil-square', 'um/pengajuan.html', 'UM, PJ, dan FPP milik Anda'),
+        kartu('Perlu PJ', perlu, 'bi-journal-check', 'um/pj.html', 'UM outstanding tanpa PJ aktif'),
+        kartu('Lewat jatuh tempo', lewat, 'bi-calendar-x', 'um/pj.html', 'UM outstanding melewati jatuh tempo')
+      ];
+    }
+    if (peran === 'Kabag') {
+      var n = [].concat(d.um, d.pj, d.fpp).filter(function (x) { return x.status === 'A0' && x.nik_approver === u.nik && !milik(x, u); }).length;
+      return [kartu('Menunggu approval', n, 'bi-hourglass-split', 'approval/kabag.html', 'UM, PJ, dan FPP untuk Anda')];
+    }
+    if (peran === 'Verifikator') {
+      var v = [].concat(d.um, d.pj, d.fpp).filter(function (x) { return x.status === 'A1'; }).length;
+      var s = d.pj.filter(function (x) { return x.status === 'P'; }).length;
+      return [
+        kartu('Menunggu verifikasi', v, 'bi-patch-check', 'approval/verifikasi.html', 'UM, PJ, dan FPP berstatus A1'),
+        kartu('Siap penyelesaian', s, 'bi-check2-circle', 'approval/verifikasi.html', 'PJ dengan pajak selesai')
+      ];
+    }
+    var e = d.outbox.filter(function (o) { return o.status === 'E'; }).length;
+    return [kartu('Outbox gagal', e, 'bi-exclamation-octagon', 'master/sinkronisasi.html', 'Kiriman ke sistem eksternal yang gagal; coba ulang di Sinkronisasi')];
+  }
+
+  function terbaru(d, u) {
+    var rows = [];
+    d.um.forEach(function (x) { if (milik(x, u)) rows.push({ tipe: 'UM', id: x.id, no: x.no_um, tgl: x.tgl_pengajuan || '', st: x.status, jml: UI.uang(x.jumlah, x.kd_mata_uang), href: 'um/pengajuan-form.html?id=' + x.id }); });
+    d.pj.forEach(function (x) { if (milik(x, u)) rows.push({ tipe: 'PJ', id: x.id, no: x.no_um, tgl: x.tgl_pj || '', st: x.status, jml: UI.uang(x.total_pemakaian, x.kd_mata_uang), href: 'um/pj-form.html?id=' + x.id }); });
+    d.fpp.forEach(function (x) { if (milik(x, u)) rows.push({ tipe: 'FPP', id: x.id, no: x.no_fpp, tgl: x.tgl_fpp || '', st: x.status, jml: UI.uang(x.jumlah_akhir, x.kd_mata_uang), href: 'fpp/permohonan-form.html?id=' + x.id }); });
+    rows.sort(function (a, b) { return b.tgl.localeCompare(a.tgl) || b.id - a.id; });
+    rows = rows.slice(0, 10);
+    return UI.tabel([
+      { label: 'Jenis', render: function (r) { return E(r.tipe === 'PJ' ? 'PJ UM' : r.tipe); } },
+      { label: 'No Dokumen', render: function (r) { return '<a class="proto-mono" href="' + E(r.href) + '">' + E(r.no || '(draft)') + '</a>'; } },
+      { label: 'Tanggal', render: function (r) { return UI.tgl(r.tgl); } },
+      { label: 'Jumlah', render: function (r) { return '<span class="proto-num proto-mono">' + E(r.jml) + '</span>'; } },
+      { label: 'Status', render: function (r) { return UI.badge(r.st, r.tipe === 'PJ' ? 'PJ' : r.tipe); } }
+    ], rows, { empty: 'Belum ada dokumen milik Anda' });
+  }
+
+  function render() {
+    var d = Proto.db(), u = Proto.user(), peran = Proto.peran();
+    $('sapa').textContent = 'Halo, ' + u.nama + ' (' + peran + '). Ringkasan tugas Anda hari ini.';
+    $('kartu').innerHTML = hitung(d, u, peran, Proto.today()).join('');
+    $('terbaru').innerHTML = terbaru(d, u);
+  }
+  window.addEventListener('proto:changed', render);
+  render();
+})();
+</script>
+</body>
+</html>

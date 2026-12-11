@@ -1,0 +1,44 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<link rel="icon" href="data:,">
+<title>Saldo Bulanan — Prototype UM & FPP</title>
+<link rel="stylesheet" href="../assets/portal-ui/portal-ui.css">
+<link rel="stylesheet" href="../assets/proto/proto.css">
+</head>
+<body data-menu="laporan/saldo-bulanan" data-title="Saldo Bulanan" data-root="../">
+<template id="page">
+  <div class="ds-page-header">
+    <div class="ds-page-title"><h1>Saldo Bulanan</h1><div class="ds-page-subtitle">Saldo UM outstanding per karyawan pada akhir periode. Saldo GL adalah bagian saldo yang sudah diposting ke GL.</div></div>
+  </div>
+  <section class="ds-section">
+    <div id="isi"></div>
+  </section>
+</template>
+<script src="../assets/proto/data.js"></script>
+<script src="../assets/proto/store.js"></script>
+<script src="../assets/proto/ui.js"></script>
+<script src="../assets/proto/shell.js"></script>
+<script src="../assets/portal-ui/portal-ui.js"></script>
+<script>
+(function () {
+  'use strict';
+  var E = UI.esc;
+
+
+
+  UI.laporan(document.getElementById('isi'), {
+    filters: [{ key: 'periode', label: 'Periode', type: 'month', value: Proto.today().slice(0, 7) }],
+    groupBy: 'kd_mata_uang',
+    cols: [
+      { label: 'Saldo GL', key: 'gl', sum: true }, { label: 'NIK', key: 'nik' }, { label: 'Nama', key: 'nama' }, { label: 'Mata Uang', key: 'kd_mata_uang' },
+      { label: 'Saldo Outstanding', key: 'saldo', sum: true }
+    ],
+    rows: function (f) { return UI.saldoPeriode(f.periode); }
+  });
+})();
+</script>
+</body>
+</html>

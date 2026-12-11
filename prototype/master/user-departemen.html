@@ -1,0 +1,69 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<link rel="icon" href="data:,">
+<title>User Departemen — Prototype UM & FPP</title>
+<link rel="stylesheet" href="../assets/portal-ui/portal-ui.css">
+<link rel="stylesheet" href="../assets/proto/proto.css">
+</head>
+<body data-menu="master/user-departemen" data-title="User Departemen" data-root="../">
+<template id="page">
+  <div class="ds-page-header">
+    <div class="ds-page-title"><h1>User Departemen</h1><div class="ds-page-subtitle">Departemen tambahan pengguna UM dan FPP: wajib proyek (baris PJ / FPP wajib berisi proyek) dan hak Natura FPP.</div></div>
+  </div>
+  <section class="ds-section">
+    <div class="ds-section-title"><i class="bi bi-building"></i> Departemen</div>
+    <div id="dept"></div>
+    <div class="ds-section-title proto-lap-bagian"><i class="bi bi-people"></i> User departemen UM (um_user_departemen)</div>
+    <div id="isiUM"></div>
+    <div class="ds-section-title proto-lap-bagian"><i class="bi bi-people"></i> User departemen FPP (fpp_user_departemen)</div>
+    <div id="isi"></div>
+  </section>
+</template>
+<script src="../assets/proto/data.js"></script>
+<script src="../assets/proto/store.js"></script>
+<script src="../assets/proto/ui.js"></script>
+<script src="../assets/proto/shell.js"></script>
+<script src="../assets/portal-ui/portal-ui.js"></script>
+<script>
+(function () {
+  'use strict';
+  UI.khususAdmin(); // master: khusus peran Admin (aksi juga ditolak store untuk non-Admin)
+  var E = UI.esc;
+
+
+  UI.masterCrud(document.getElementById('dept'), {
+    nama: 'departemen', judul: 'departemen', kunci: ['kd_departemen'],
+    rows: function () { return Proto.db().master.departemen; },
+    cols: [{ label: 'Kode', key: 'kd_departemen' }, { label: 'Nama', key: 'nama' }],
+    fields: [{ key: 'kd_departemen', label: 'Kode', wajib: true }, { key: 'nama', label: 'Nama', wajib: true }]
+  });
+  var kolomUser = [
+    { label: 'NIK', key: 'nik' }, { label: 'Nama', render: function (r) { return E(UI.nama(r.nik)); } }, { label: 'Unit', key: 'kd_unit' },
+    { label: 'Departemen', render: function (r) { return E(UI.deptNama(r.kd_departemen)); } }, { label: 'Wajib proyek', render: function (r) { return UI.yaTidak(r.wajib_proyek); } }
+  ];
+  var fieldUser = [
+    { key: 'nik', label: 'User', type: 'select', options: UI.opsi.kar(), wajib: true }, { key: 'kd_unit', label: 'Unit', type: 'select', options: UI.opsi.unit(), wajib: true },
+    { key: 'kd_departemen', label: 'Departemen', type: 'select', options: UI.opsi.dept(), wajib: true }
+  ];
+  UI.masterCrud(document.getElementById('isiUM'), {
+    nama: 'umUserDepartemen', judul: 'user departemen UM', kunci: ['nik', 'kd_unit', 'kd_departemen'],
+    rows: function () { return Proto.db().master.umUserDepartemen; },
+    cols: kolomUser,
+    fields: fieldUser.concat([{ key: 'wajib_proyek', label: 'Wajib proyek', type: 'checkbox', cek: 'Baris PJ wajib berisi proyek' }])
+  });
+  UI.masterCrud(document.getElementById('isi'), {
+    nama: 'fppUserDepartemen', judul: 'user departemen FPP', kunci: ['nik', 'kd_unit', 'kd_departemen'],
+    rows: function () { return Proto.db().master.fppUserDepartemen; },
+    cols: kolomUser.concat([{ label: 'Boleh Natura', render: function (r) { return UI.yaTidak(r.boleh_natura); } }]),
+    fields: fieldUser.concat([
+      { key: 'wajib_proyek', label: 'Wajib proyek', type: 'checkbox', cek: 'Baris FPP wajib berisi proyek' },
+      { key: 'boleh_natura', label: 'Natura', type: 'checkbox', cek: 'Boleh memilih Natura pada FPP' }
+    ])
+  });
+})();
+</script>
+</body>
+</html>

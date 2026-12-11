@@ -1,0 +1,92 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<link rel="icon" href="data:,">
+<title>Perpanjangan UM — Prototype UM & FPP</title>
+<link rel="stylesheet" href="../assets/portal-ui/portal-ui.css">
+<link rel="stylesheet" href="../assets/proto/proto.css">
+</head>
+<body data-menu="um/perpanjangan" data-title="Perpanjangan UM" data-root="../">
+<template id="page">
+  <div class="ds-page-header">
+    <div class="ds-page-title"><h1>Perpanjangan UM</h1><div class="ds-page-subtitle">Perpanjang jatuh tempo UM yang masih outstanding.</div></div>
+  </div>
+  <section class="ds-section" id="formBox"></section>
+  <section class="ds-section">
+    <div class="ds-section-title"><i class="bi bi-clock-history"></i> Riwayat perpanjangan</div>
+    <div id="riwayatBox"></div>
+  </section>
+</template>
+<script src="../assets/proto/data.js"></script>
+<script src="../assets/proto/store.js"></script>
+<script src="../assets/proto/ui.js"></script>
+<script src="../assets/proto/shell.js"></script>
+<script src="../assets/portal-ui/portal-ui.js"></script>
+<script>
+(function () {
+  'use strict';
+  var E = UI.esc;
+  var $ = function (id) { return document.getElementById(id); };
+  var pilihan = '';
+
+  function milikUser() {
+    var u = Proto.user();
+    return Proto.db().um.filter(function (x) { return x.status === 'K' && (x.nik_pembuat === u.nik || x.nik_pemohon === u.nik); });
+  }
+
+  function renderForm() {
+    var el = $('formBox');
+    if (Proto.peran() !== 'Pengaju') {
+      el.innerHTML = '<div class="ds-alert ds-alert-info" role="alert"><i class="bi bi-info-circle"></i><div>Perpanjangan hanya dapat diajukan oleh Pengaju pemilik UM. Peran aktif: ' + E(Proto.peran()) + '.</div></div>';
+      return;
+    }
+    var list = milikUser();
+    if (!list.length) { el.innerHTML = '<div class="ds-empty-state"><div class="ds-empty-icon"><i class="bi bi-inbox"></i></div><h3>Tidak ada UM outstanding milik Anda.</h3></div>'; return; }
+    if (!list.some(function (x) { return String(x.id) === pilihan; })) pilihan = String(list[0].id);
+    var um = list.filter(function (x) { return String(x.id) === pilihan; })[0];
+    var tglBaru = $('p_tgl') ? $('p_tgl').value : '', alasan = $('p_alasan') ? $('p_alasan').value : '';
+    el.innerHTML = '<div class="ds-section-title"><i class="bi bi-calendar-plus"></i> Form perpanjangan</div>' +
+      '<div class="ds-form-grid proto-w-form">' +
+      '<div class="ds-form-label">UM Outstanding <span class="ds-required">*</span></div><div class="ds-form-field"><select class="ds-input" id="p_um">' +
+      list.map(function (x) { return '<option value="' + x.id + '"' + (String(x.id) === pilihan ? ' selected' : '') + '>' + E(x.no_um + ' — ' + UI.uang(x.jumlah, x.kd_mata_uang)) + '</option>'; }).join('') + '</select></div>' +
+      '<div class="ds-form-label">Jatuh Tempo Saat Ini</div><div class="ds-form-field"><input class="ds-input" value="' + E(UI.tgl(um.tgl_jatuh_tempo)) + '" disabled>' +
+        (um.tgl_jatuh_tempo < Proto.today() ? '<small class="ds-helper proto-neg">Sudah melewati jatuh tempo.</small>' : '') + '</div>' +
+      '<div class="ds-form-label">Jatuh Tempo Baru <span class="ds-required">*</span></div><div class="ds-form-field"><input type="date" class="ds-input" id="p_tgl" min="' + E(Proto.today()) + '" value="' + E(tglBaru) + '"></div>' +
+      '<div class="ds-form-label">Alasan <span class="ds-required">*</span></div><div class="ds-form-field"><textarea class="ds-input" id="p_alasan" rows="3">' + E(alasan) + '</textarea></div>' +
+      '</div><div class="ds-btn-bar proto-section-gap"><button type="button" class="ds-btn ds-btn-primary" id="p_ok"><i class="bi bi-calendar-check"></i><span>Perpanjang</span></button></div>';
+    $('p_um').addEventListener('change', function () { pilihan = this.value; renderForm(); });
+    $('p_ok').addEventListener('click', kirim);
+  }
+
+  function kirim() {
+    var tgl = $('p_tgl').value, alasan = $('p_alasan').value;
+    var r = Proto.aksi('UM', +pilihan, 'PERPANJANG', { tgl: tgl, tgl_jatuh_tempo_baru: tgl, alasan: alasan, statusDiharapkan: 'K' });
+    if (UI.hasil(r, 'Jatuh tempo diperpanjang.') && $('p_tgl')) { $('p_tgl').value = ''; $('p_alasan').value = ''; }
+    renderForm(); renderRiwayat();
+  }
+
+  function renderRiwayat() {
+    var d = Proto.db(), u = Proto.user(), pengaju = Proto.peran() === 'Pengaju';
+    var rows = d.perpanjangan.map(function (p) {
+      var um = d.um.filter(function (x) { return x.id === p.um_pengajuan_id; })[0] || {};
+      return { p: p, um: um };
+    }).filter(function (r) { return !pengaju || r.um.nik_pembuat === u.nik || r.um.nik_pemohon === u.nik; })
+      .sort(function (a, b) { return String(b.p.created_at).localeCompare(String(a.p.created_at)); });
+    $('riwayatBox').innerHTML = UI.tabel([
+      { label: 'No UM', render: function (r) { return '<a href="pengajuan-form.html?id=' + r.um.id + '">' + E(r.um.no_um) + '</a>'; } },
+      { label: 'Jatuh Tempo Lama', render: function (r) { return UI.tgl(r.p.tgl_jatuh_tempo_lama); } },
+      { label: 'Jatuh Tempo Baru', render: function (r) { return UI.tgl(r.p.tgl_jatuh_tempo_baru); } },
+      { label: 'Alasan', render: function (r) { return E(r.p.alasan); } },
+      { label: 'Diajukan Oleh', render: function (r) { return E(UI.nama(r.p.created_by)); } },
+      { label: 'Waktu', render: function (r) { return UI.waktu(r.p.created_at); } }
+    ], rows, { empty: 'Belum ada perpanjangan.' });
+  }
+
+  window.addEventListener('proto:changed', function () { renderForm(); renderRiwayat(); });
+  renderForm(); renderRiwayat();
+})();
+</script>
+</body>
+</html>

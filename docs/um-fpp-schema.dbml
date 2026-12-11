@@ -1,0 +1,661 @@
+// =====================================================================
+// UM & FPP — Portal v3 (PostgreSQL) · revisi 2 (2026-12-10)
+// Tempel di https://dbdiagram.io
+// Prefix: um_* = Uang Muka + PJ + JMU, fpp_* = Form Permohonan Pembayaran
+// Schema "ext" = tabel milik sistem lain (hanya referensi, DB berbeda)
+// Uang numeric(18,2) · kurs numeric(18,6) · waktu timestamptz
+//
+// STATUS (varchar(2)) — huruf = tahap, angka = menunggu langkah ke-n, huruf saja = tahap selesai
+//   um_pengajuan          : N, A0 (Kabag), A1 (Verifikasi), A (terverifikasi), K0 (BK dibuat),
+//                           K (dana diserahkan = outstanding), S (PJ selesai), RT (Return), X (Batal)
+//   um_pertanggungjawaban : N, A0, A1, P0 (menunggu Pajak), P (pajak selesai), K0 (menunggu BK/BM),
+//                           S (selesai), RT, X
+//   fpp_permohonan        : N, A0, A1, P0, K0, S, RT, X
+// Lihat docs/2026-12-10-um-fpp-design.md §6
+// =====================================================================
+
+Project um_fpp {
+  database_type: 'PostgreSQL'
+  Note: 'Rewrite UM & FPP dari portal v1 (CodeIgniter) ke portal v3. Desain: docs/2026-12-10-um-fpp-design.md'
+}
+
+// ---------------------------------------------------------------------
+// UM — pengajuan
+// ---------------------------------------------------------------------
+
+Table um_pengajuan {
+  id bigserial [pk]
+  no_um varchar(40) [not null, unique, note: 'UM/{kd_unit}/{kd_departemen}/{yyyymm}/{0001}']
+  kd_unit varchar(10) [not null, note: 't_sub_unit; fg_budget_monitoring menentukan pemilihan budget']
+  kd_lokasi varchar(10) [not null]
+  kd_departemen varchar(20) [not null, note: 'beban departemen']
+  nik_pembuat varchar(20) [not null]
+  nik_pemohon varchar(20) [not null, note: '"Diminta oleh"; default = pembuat; dasar cek limit']
+  nik_approver varchar(20) [not null, note: 'dipilih dari um_hak_approve']
+  jenis_permintaan_dana varchar(2) [not null, note: 'CX Capex · UM Umum · EV Event']
+  jenis_um varchar(2) [not null, note: 'NP Non Pembelian · PB Pembelian (PR/SPK SIPP) · BM Budget Menyusul']
+  fg_budget_monitoring char(1) [not null, note: 'salinan t_sub_unit.fg_budget_monitoring saat dibuat (Y/N)']
+  tgl_pengajuan date [not null]
+  tgl_dibutuhkan date
+  tgl_jatuh_tempo date [not null, note: 'dihitung ulang saat penyerahan; bisa diperpanjang']
+  kd_mata_uang varchar(5) [not null, default: 'IDR']
+  kurs numeric(18,6) [note: 'dari bukti BK saat penyerahan']
+  jumlah numeric(18,2) [not null, note: '> 0; IDR tanpa desimal; = sum(um_pengajuan_dtl.jumlah) bila NP']
+  keperluan text [not null]
+  no_reff varchar(50)
+  status varchar(2) [not null, default: 'N']
+  catatan_return text [note: 'alasan Return terakhir']
+  template_cetak_id bigint [note: 'format cetak dikunci saat cetak pertama']
+
+  // jejak tahap (untuk filter/laporan; detail lengkap di um_riwayat)
+  user_submit varchar(20)
+  tgl_submit timestamptz
+  user_approve_kabag varchar(20)
+  tgl_approve_kabag timestamptz
+  user_approve_verifikasi varchar(20)
+  tgl_approve_verifikasi timestamptz
+  user_return varchar(20)
+  tgl_return timestamptz
+  user_batal varchar(20)
+  tgl_batal timestamptz
+
+  // dari Kasbank (sinkron)
+  cb_transaksi_id bigint [note: 'websa cb_transaksi.transaksi_id']
+  no_bukti varchar(30)
+  tgl_bukti date
+  tgl_penyerahan date
+  tgl_posting_gl date
+  tgl_sinkron_terakhir timestamptz
+
+  created_at timestamptz [not null, default: `now()`]
+  created_by varchar(20) [not null]
+  updated_at timestamptz
+  updated_by varchar(20)
+
+  indexes {
+    (kd_unit, kd_lokasi, status)
+    (nik_pemohon, status, kd_mata_uang) [note: 'cek limit outstanding']
+    (nik_approver, status)
+    tgl_jatuh_tempo
+    tgl_penyerahan
+  }
+}
+
+Table um_pengajuan_dtl {
+  id bigserial [pk]
+  um_pengajuan_id bigint [not null, ref: > um_pengajuan.id]
+  urutan smallint [not null]
+  no_budget_plan uuid [note: 'bm_budget_plan.no_budget_plan (Capex/Umum)']
+  budget_allocation_id uuid [note: 'bm_budget_allocation (Event)']
+  nm_item_budget varchar(250) [note: 'salinan nama item saat dipilih']
+  no_coa varchar(30) [note: 'dari item budget']
+  jumlah numeric(18,2) [not null]
+  keterangan text
+  Note: 'Rincian budget pengajuan — hanya jenis_um = NP dan fg_budget_monitoring = Y'
+}
+
+Table um_pengajuan_pr {
+  id bigserial [pk]
+  um_pengajuan_id bigint [not null, ref: > um_pengajuan.id]
+  sumber varchar(5) [not null, note: 'SIPP / SPK']
+  no_pr varchar(50) [not null, note: 'No PR / No SPK']
+  tgl_pr date
+  nm_vendor varchar(150)
+  jumlah numeric(18,2) [not null]
+  data_pr jsonb [note: 'salinan baris PR (barang, qty, harga, item budget, COA) saat dipilih — dipakai menarik baris PJ']
+
+  indexes {
+    (sumber, no_pr)
+  }
+  Note: 'Hanya jenis_um = PB. Budget mengikuti PR (tidak menulis bm_budget_usage)'
+}
+
+Table um_perpanjangan {
+  id bigserial [pk]
+  um_pengajuan_id bigint [not null, ref: > um_pengajuan.id]
+  tgl_jatuh_tempo_lama date [not null]
+  tgl_jatuh_tempo_baru date [not null, note: '>= hari ini']
+  alasan text [not null]
+  created_at timestamptz [not null, default: `now()`]
+  created_by varchar(20) [not null]
+}
+
+// ---------------------------------------------------------------------
+// UM — pertanggungjawaban (PJ / PJT)
+// ---------------------------------------------------------------------
+
+Table um_pertanggungjawaban {
+  id bigserial [pk]
+  um_pengajuan_id bigint [not null, ref: > um_pengajuan.id, note: 'maks. 1 PJ aktif per UM: unique partial index WHERE status <> X']
+  nik_pembuat varchar(20) [not null, note: 'diisi dari UM; berubah lewat Ubah Kepemilikan']
+  nik_pemohon varchar(20) [not null, note: 'diisi dari UM; berubah lewat Ubah Kepemilikan']
+  nik_approver varchar(20) [not null]
+  jenis_permintaan_dana varchar(2) [not null, note: 'default dari pengajuan']
+  tgl_pj date [not null]
+  total_dpp numeric(18,2) [not null, default: 0]
+  total_ppn numeric(18,2) [not null, default: 0]
+  total_meterai numeric(18,2) [not null, default: 0]
+  total_pemakaian numeric(18,2) [not null, default: 0, note: 'sum(dpp + ppn + meterai) — tanpa PPh']
+  total_pph numeric(18,2) [not null, default: 0, note: 'dari Pengecekan Pajak; masuk jurnal, tidak dicetak']
+  selisih numeric(18,2) [not null, default: 0, note: 'jumlah UM - total_pemakaian; <0 BK, >0 BM, =0 JMU']
+  jenis_penyelesaian varchar(3) [note: 'BK / BM / JMU — saat diproses dari status P']
+  status varchar(2) [not null, default: 'N']
+  catatan_return text
+  template_cetak_id bigint
+
+  user_submit varchar(20)
+  tgl_submit timestamptz
+  user_approve_kabag varchar(20)
+  tgl_approve_kabag timestamptz
+  user_approve_verifikasi varchar(20)
+  tgl_approve_verifikasi timestamptz
+  tgl_pajak_selesai timestamptz
+  user_penyelesaian varchar(20)
+  tgl_penyelesaian timestamptz
+  user_return varchar(20)
+  tgl_return timestamptz
+  user_batal varchar(20)
+  tgl_batal timestamptz
+
+  cb_transaksi_id bigint [note: 'PENGEMBALIAN']
+  no_bukti varchar(30) [note: 'BK/BM penyelesaian']
+  tgl_bukti date
+  tgl_penyerahan date
+  tgl_posting_gl date
+  um_jmu_id bigint [ref: - um_jmu.id]
+  tgl_sinkron_terakhir timestamptz
+
+  created_at timestamptz [not null, default: `now()`]
+  created_by varchar(20) [not null]
+  updated_at timestamptz
+  updated_by varchar(20)
+
+  indexes {
+    um_pengajuan_id
+    status
+  }
+}
+
+Table um_pertanggungjawaban_dtl {
+  id bigserial [pk]
+  um_pertanggungjawaban_id bigint [not null, ref: > um_pertanggungjawaban.id]
+  urutan smallint [not null]
+  no_budget_plan uuid [note: 'wajib bila fg_budget_monitoring = Y dan jenis_um NP/BM']
+  budget_allocation_id uuid
+  nm_item_budget varchar(250)
+  um_pengajuan_pr_id bigint [ref: > um_pengajuan_pr.id, note: 'baris yang ditarik dari PR (jenis_um = PB)']
+  kd_jenis_biaya varchar(20) [note: 'unit tanpa budget monitoring / Capex']
+  no_coa varchar(30) [not null, note: 'dari item budget / PR / jenis biaya']
+  kd_proyek varchar(20)
+  atas_nama varchar(150)
+  no_kwitansi varchar(50)
+  tgl_kwitansi date
+  dpp numeric(18,2) [not null, default: 0]
+  ppn numeric(18,2) [not null, default: 0]
+  meterai numeric(18,2) [not null, default: 0]
+  jumlah_akhir numeric(18,2) [not null, note: 'dpp + ppn + meterai']
+  pph numeric(18,2) [not null, default: 0, note: 'diisi Pengecekan Pajak; tidak dicetak']
+  coa_pph varchar(30) [note: 'COA PPh dari Pengecekan Pajak; dipakai jurnal PPh JMU']
+  keterangan text
+}
+
+Table um_jmu {
+  id bigserial [pk]
+  no_jmu varchar(30) [not null, note: 'JMU/{0001}/{mm}']
+  kd_unit varchar(10) [not null]
+  periode char(6) [not null, note: 'yyyymm']
+  tgl_jmu date [not null]
+  kd_mata_uang varchar(5) [not null, default: 'IDR']
+  kurs numeric(18,6) [not null, default: 1, note: 'kurs UM']
+  keterangan text
+  aj_voucher_id bigint [note: 'voucher Auto Journal jalur GL']
+  no_bukti_gl varchar(30) [note: 'ditulis balik oleh job GL Auto Journal']
+  tgl_posting_gl date
+  template_cetak_id bigint
+  created_at timestamptz [not null, default: `now()`]
+  created_by varchar(20) [not null]
+
+  indexes {
+    (kd_unit, periode, no_jmu) [unique]
+  }
+}
+
+Table um_jmu_dtl {
+  id bigserial [pk]
+  um_jmu_id bigint [not null, ref: > um_jmu.id]
+  urutan smallint [not null]
+  no_coa varchar(30) [not null]
+  nama_perkiraan varchar(150)
+  debet numeric(18,2) [not null, default: 0]
+  kredit numeric(18,2) [not null, default: 0]
+  keterangan text
+}
+
+Table um_riwayat {
+  id bigserial [pk]
+  dokumen_tipe varchar(3) [not null, note: 'UM / PJ / JMU']
+  dokumen_id bigint [not null]
+  aksi varchar(30) [not null, note: 'SIMPAN, AJUKAN, APPROVE, RETURN, BATAL, BK_DIBUAT, PENYERAHAN, POSTING_GL, VOID_BUKTI, PAJAK_SELESAI, PENYELESAIAN, PERPANJANGAN, UBAH_KEPEMILIKAN, CETAK']
+  status_dari varchar(2)
+  status_ke varchar(2)
+  catatan text
+  sumber varchar(10) [not null, default: 'UM', note: 'UM / KASBANK / PAJAK / BUDGET']
+  created_at timestamptz [not null, default: `now()`]
+  created_by varchar(20) [not null]
+
+  indexes {
+    (dokumen_tipe, dokumen_id)
+  }
+}
+
+// ---------------------------------------------------------------------
+// UM — master & pendukung
+// ---------------------------------------------------------------------
+
+Table um_hak_approve {
+  id bigserial [pk]
+  kd_unit varchar(10) [not null]
+  kd_lokasi varchar(10) [not null]
+  kd_departemen varchar(20) [not null]
+  nik_approver varchar(20) [not null]
+  aktif boolean [not null, default: true]
+  created_at timestamptz [not null, default: `now()`]
+  created_by varchar(20) [not null]
+
+  indexes {
+    (kd_unit, kd_lokasi, kd_departemen, nik_approver) [unique]
+  }
+  Note: 'Pengganti um_hak_approve_2.approval_1..5 — satu baris per approver'
+}
+
+Table um_user_departemen {
+  id bigserial [pk]
+  nik varchar(20) [not null]
+  kd_unit varchar(10) [not null]
+  kd_departemen varchar(20) [not null]
+  wajib_proyek boolean [not null, default: false]
+
+  indexes {
+    (nik, kd_unit, kd_departemen) [unique]
+  }
+  Note: 'Departemen tambahan di luar departemen HRMS'
+}
+
+Table um_jenis_biaya {
+  kd_jenis_biaya varchar(20) [pk]
+  nama varchar(150) [not null]
+  no_coa varchar(30) [not null]
+  aktif boolean [not null, default: true]
+  Note: 'COA baris bila unit tanpa budget monitoring atau item Capex tanpa COA'
+}
+
+Ref: um_pertanggungjawaban_dtl.kd_jenis_biaya > um_jenis_biaya.kd_jenis_biaya
+
+Table um_limit_outstanding {
+  id bigserial [pk]
+  kd_unit varchar(10) [not null]
+  kd_departemen varchar(20) [note: 'NULL = limit level unit (fallback)']
+  kd_mata_uang varchar(5) [not null, default: 'IDR']
+  maks_qty integer [not null]
+  maks_jumlah numeric(18,2) [not null]
+
+  indexes {
+    (kd_unit, kd_departemen, kd_mata_uang) [unique]
+  }
+}
+
+Table um_penomoran {
+  jenis_dokumen varchar(5) [not null, note: 'UM / JMU']
+  kd_unit varchar(10) [not null]
+  kd_departemen varchar(20) [not null, default: '-']
+  periode char(6) [not null, note: 'yyyymm']
+  nomor_terakhir integer [not null]
+  updated_at timestamptz [not null, default: `now()`]
+
+  indexes {
+    (jenis_dokumen, kd_unit, kd_departemen, periode) [pk]
+  }
+  Note: 'INSERT ... ON CONFLICT DO UPDATE SET nomor_terakhir = nomor_terakhir + 1 RETURNING — dalam transaksi insert dokumen'
+}
+
+Table um_template_cetak {
+  id bigserial [pk]
+  kode_dokumen varchar(30) [not null, note: 'UM_PERMINTAAN / UM_PJ / UM_JMU']
+  versi varchar(20) [not null, note: 'mis. 2026-01']
+  view_path varchar(200) [not null, note: 'file view tidak boleh diubah setelah dipakai']
+  berlaku_mulai date [not null]
+  aktif boolean [not null, default: false, note: 'satu aktif per kode_dokumen']
+  konfigurasi jsonb [note: 'varian kotak tanda tangan per departemen, dll.']
+  keterangan text
+  created_at timestamptz [not null, default: `now()`]
+
+  indexes {
+    (kode_dokumen, versi) [unique]
+  }
+}
+
+Table um_cetak_log {
+  id bigserial [pk]
+  dokumen_tipe varchar(3) [not null, note: 'UM / PJ / JMU']
+  dokumen_id bigint [not null]
+  template_cetak_id bigint [not null, ref: > um_template_cetak.id]
+  cetakan_ke integer [not null]
+  created_at timestamptz [not null, default: `now()`]
+  created_by varchar(20) [not null]
+
+  indexes {
+    (dokumen_tipe, dokumen_id)
+  }
+  Note: 'Format terkunci (template_cetak_id di dokumen), nilai mengikuti data terkini'
+}
+
+Table um_outbox {
+  id bigserial [pk]
+  dokumen_tipe varchar(3) [not null]
+  dokumen_id bigint [not null]
+  tujuan varchar(5) [not null, note: 'AJ (Fintegra aj_*, bila beda DB) / BM (bm_budget_usage)']
+  kejadian varchar(40) [not null, note: 'UM_VERIFIKASI / PJ_VERIFIKASI / PJ_JMU / BUDGET_UM / BUDGET_PJUM / VOID ...']
+  idempotency_key varchar(120) [not null, unique]
+  payload jsonb [not null]
+  status varchar(1) [not null, default: 'N', note: 'N pending · Y terkirim · E gagal']
+  percobaan integer [not null, default: 0]
+  error_terakhir text
+  hasil_ref varchar(50) [note: 'id di sistem tujuan']
+  created_at timestamptz [not null, default: `now()`]
+  terkirim_at timestamptz
+
+  indexes {
+    (status, created_at)
+  }
+  Note: 'Ditulis satu transaksi dengan perubahan status; job antrian mengirim ke DB tujuan'
+}
+
+Ref: um_pengajuan.template_cetak_id > um_template_cetak.id
+Ref: um_pertanggungjawaban.template_cetak_id > um_template_cetak.id
+Ref: um_jmu.template_cetak_id > um_template_cetak.id
+
+// ---------------------------------------------------------------------
+// FPP
+// ---------------------------------------------------------------------
+
+Table fpp_permohonan {
+  id bigserial [pk]
+  no_fpp varchar(40) [not null, unique, note: 'FPP/{kd_unit}/{yyyy}/{mm}/{0001}']
+  kd_unit varchar(10) [not null]
+  kd_lokasi varchar(10) [not null]
+  kd_departemen varchar(20) [not null]
+  nik_pembuat varchar(20) [not null]
+  nik_pemohon varchar(20) [not null]
+  nik_approver varchar(20) [not null]
+  jenis_permintaan_dana varchar(2) [not null, note: 'CX / UM / EV']
+  fg_budget_monitoring char(1) [not null]
+  tgl_fpp date [not null]
+  kd_mata_uang varchar(5) [not null, default: 'IDR']
+  kurs numeric(18,6)
+  natura boolean [not null, default: false]
+  cek_pajak boolean [not null, default: true, note: 'ditentukan Verifikator; false = lewati Pajak']
+  keterangan text
+  total_dpp numeric(18,2) [not null, default: 0]
+  total_ppn numeric(18,2) [not null, default: 0]
+  total_meterai numeric(18,2) [not null, default: 0]
+  total_pph numeric(18,2) [not null, default: 0]
+  jumlah_akhir numeric(18,2) [not null, default: 0, note: '> 0']
+  status varchar(2) [not null, default: 'N']
+  catatan_return text
+  template_cetak_id bigint
+
+  user_submit varchar(20)
+  tgl_submit timestamptz
+  user_approve_kabag varchar(20)
+  tgl_approve_kabag timestamptz
+  user_approve_verifikasi varchar(20)
+  tgl_approve_verifikasi timestamptz
+  tgl_pajak_selesai timestamptz
+  user_return varchar(20)
+  tgl_return timestamptz
+  user_batal varchar(20)
+  tgl_batal timestamptz
+
+  cb_transaksi_id bigint
+  no_bukti varchar(30)
+  tgl_bukti date
+  tgl_penyerahan date
+  tgl_posting_gl date
+  tgl_sinkron_terakhir timestamptz
+
+  created_at timestamptz [not null, default: `now()`]
+  created_by varchar(20) [not null]
+  updated_at timestamptz
+  updated_by varchar(20)
+
+  indexes {
+    (kd_unit, kd_lokasi, status)
+    (nik_pemohon, status)
+    (nik_approver, status)
+  }
+}
+
+Table fpp_permohonan_dtl {
+  id bigserial [pk]
+  fpp_permohonan_id bigint [not null, ref: > fpp_permohonan.id]
+  urutan smallint [not null]
+  no_budget_plan uuid [note: 'wajib bila fg_budget_monitoring = Y (Capex/Umum)']
+  budget_allocation_id uuid [note: 'Event']
+  nm_item_budget varchar(250)
+  kd_jenis_biaya varchar(20)
+  no_coa varchar(30) [not null]
+  kd_proyek varchar(20)
+  atas_nama varchar(150)
+  nik_natura varchar(20)
+  no_faktur varchar(50)
+  tgl_faktur date
+  dpp numeric(18,2) [not null, default: 0]
+  ppn numeric(18,2) [not null, default: 0]
+  meterai numeric(18,2) [not null, default: 0]
+  pph numeric(18,2) [not null, default: 0]
+  jumlah_akhir numeric(18,2) [not null]
+  keterangan text
+}
+
+Table fpp_riwayat {
+  id bigserial [pk]
+  fpp_permohonan_id bigint [not null, ref: > fpp_permohonan.id]
+  aksi varchar(30) [not null]
+  status_dari varchar(2)
+  status_ke varchar(2)
+  catatan text
+  sumber varchar(10) [not null, default: 'FPP']
+  created_at timestamptz [not null, default: `now()`]
+  created_by varchar(20) [not null]
+}
+
+Table fpp_hak_approve {
+  id bigserial [pk]
+  kd_unit varchar(10) [not null]
+  kd_lokasi varchar(10) [not null]
+  kd_departemen varchar(20) [not null]
+  nik_approver varchar(20) [not null]
+  aktif boolean [not null, default: true]
+  created_at timestamptz [not null, default: `now()`]
+  created_by varchar(20) [not null]
+
+  indexes {
+    (kd_unit, kd_lokasi, kd_departemen, nik_approver) [unique]
+  }
+}
+
+Table fpp_user_departemen {
+  id bigserial [pk]
+  nik varchar(20) [not null]
+  kd_unit varchar(10) [not null]
+  kd_departemen varchar(20) [not null]
+  wajib_proyek boolean [not null, default: false]
+  boleh_natura boolean [not null, default: false]
+
+  indexes {
+    (nik, kd_unit, kd_departemen) [unique]
+  }
+}
+
+Table fpp_jenis_biaya {
+  kd_jenis_biaya varchar(20) [pk]
+  nama varchar(150) [not null]
+  no_coa varchar(30) [not null]
+  aktif boolean [not null, default: true]
+}
+
+Ref: fpp_permohonan_dtl.kd_jenis_biaya > fpp_jenis_biaya.kd_jenis_biaya
+
+Table fpp_penomoran {
+  kd_unit varchar(10) [not null]
+  periode char(6) [not null, note: 'yyyymm']
+  nomor_terakhir integer [not null]
+  updated_at timestamptz [not null, default: `now()`]
+
+  indexes {
+    (kd_unit, periode) [pk]
+  }
+}
+
+Table fpp_template_cetak {
+  id bigserial [pk]
+  kode_dokumen varchar(30) [not null, default: 'FPP']
+  versi varchar(20) [not null]
+  view_path varchar(200) [not null]
+  berlaku_mulai date [not null]
+  aktif boolean [not null, default: false]
+  konfigurasi jsonb
+  keterangan text
+  created_at timestamptz [not null, default: `now()`]
+
+  indexes {
+    (kode_dokumen, versi) [unique]
+  }
+}
+
+Table fpp_cetak_log {
+  id bigserial [pk]
+  fpp_permohonan_id bigint [not null, ref: > fpp_permohonan.id]
+  template_cetak_id bigint [not null, ref: > fpp_template_cetak.id]
+  cetakan_ke integer [not null]
+  created_at timestamptz [not null, default: `now()`]
+  created_by varchar(20) [not null]
+}
+
+Table fpp_outbox {
+  id bigserial [pk]
+  fpp_permohonan_id bigint [not null, ref: > fpp_permohonan.id]
+  tujuan varchar(5) [not null, note: 'AJ / BM']
+  kejadian varchar(40) [not null, note: 'FPP_VERIFIKASI / BUDGET_FPP / VOID']
+  idempotency_key varchar(120) [not null, unique]
+  payload jsonb [not null]
+  status varchar(1) [not null, default: 'N']
+  percobaan integer [not null, default: 0]
+  error_terakhir text
+  hasil_ref varchar(50)
+  created_at timestamptz [not null, default: `now()`]
+  terkirim_at timestamptz
+
+  indexes {
+    (status, created_at)
+  }
+}
+
+Ref: fpp_permohonan.template_cetak_id > fpp_template_cetak.id
+
+// ---------------------------------------------------------------------
+// EKSTERNAL — milik sistem lain, DB berbeda (hanya kolom yang relevan)
+// ---------------------------------------------------------------------
+
+Table ext.t_sub_unit {
+  kd_unit varchar(10) [pk]
+  nama varchar(150)
+  fg_budget_monitoring char(1) [note: 'Y: pemilihan budget berlaku di UM/PJ/FPP · N: tidak']
+  Note: 'websa'
+}
+
+Table ext.cb_transaksi {
+  transaksi_id bigint [pk]
+  no_transaksi varchar(50) [note: 'voucher_key = id dokumen UM/PJ/FPP']
+  no_reff varchar(50) [note: 'voucher_no = no UM / FPP']
+  source varchar(20) [note: 'UM / FPP']
+  logic_1 varchar(20) [note: 'PENGAJUAN / PENGEMBALIAN / FPP']
+  valid_transaksi char(1) [note: 'N menunggu Pajak · Y siap Kasbank']
+  jumlah_akhir numeric(18,2)
+  kd_mata_uang varchar(5)
+  fg_aktif char(1)
+  Note: 'websa. Ditulis job Auto Journal dari aj_*; UM/FPP hanya membaca (cadangan status)'
+}
+
+Table ext.cb_mst_jurnal_transaksi {
+  rowid bigint [pk]
+  mst_jurnal_id varchar(30)
+  transaksi_id bigint
+  Note: 'Link bukti <-> transaksi; dihapus saat bukti di-void'
+}
+
+Table ext.cb_mst_jurnal {
+  mst_jurnal_id varchar(30) [pk]
+  no_bukti varchar(30)
+  tgl_bukti date
+  tgl_penyerahan date
+  posting_gl char(1)
+  jurnal_id bigint
+  status_void char(1)
+  status_void_acc char(1)
+  Note: 'Header bukti BK/BM — dibaca job sinkron status'
+}
+
+Table ext.aj_voucher {
+  voucher_id bigint [pk]
+  voucher_param_id bigint [note: 'app/tipe: UM-UM, UM-PJUM, UM-JMU (GL), FPP-FPP']
+  voucher_no varchar(50)
+  voucher_key varchar(50)
+  kd_unit varchar(10)
+  Note: 'Fintegra (Auto Journal) — beserta aj_voucher_dtl, aj_voucher_dtl_pajak, aj_voucher_sl, aj_jurnal_hdr'
+}
+
+Table ext.bm_budget_plan {
+  budget_plan_id uuid [pk]
+  no_budget_plan uuid [note: 'ID tetap lintas revisi']
+  nm_budget varchar(250)
+  Note: 'Budget Monitoring'
+}
+
+Table ext.bm_budget_allocation {
+  budget_allocation_id uuid [pk]
+  allocation_id uuid [note: 'bm_allocation tipe E (Event)']
+  no_budget_plan uuid
+}
+
+Table ext.bm_budget_usage {
+  row_id int [pk]
+  no_budget_plan uuid
+  budget_allocation_id uuid
+  doc_app varchar(50) [note: 'UM / FPP']
+  doc_type varchar(50) [note: 'UM / PJUM / FPP']
+  doc_no varchar(50)
+  harga_total numeric(20,2)
+  Note: 'Realisasi budget. UM diganti PJUM saat PJ selesai (tidak dobel)'
+}
+
+Table ext.sipp_pr {
+  no_pr varchar(50) [pk]
+  sumber varchar(5) [note: 'SIPP / SPK']
+  tgl_pr date
+  nm_vendor varchar(150)
+  Note: 'PR/SPK dari SIPP (SQL Server) — struktur pasti menyusul'
+}
+
+Ref: um_pengajuan.kd_unit > ext.t_sub_unit.kd_unit
+Ref: fpp_permohonan.kd_unit > ext.t_sub_unit.kd_unit
+Ref: um_pengajuan.cb_transaksi_id > ext.cb_transaksi.transaksi_id
+Ref: um_pertanggungjawaban.cb_transaksi_id > ext.cb_transaksi.transaksi_id
+Ref: fpp_permohonan.cb_transaksi_id > ext.cb_transaksi.transaksi_id
+Ref: ext.cb_mst_jurnal_transaksi.transaksi_id > ext.cb_transaksi.transaksi_id
+Ref: ext.cb_mst_jurnal_transaksi.mst_jurnal_id > ext.cb_mst_jurnal.mst_jurnal_id
+Ref: um_jmu.aj_voucher_id > ext.aj_voucher.voucher_id
+Ref: um_pengajuan_dtl.budget_allocation_id > ext.bm_budget_allocation.budget_allocation_id
+Ref: um_pertanggungjawaban_dtl.budget_allocation_id > ext.bm_budget_allocation.budget_allocation_id
+Ref: fpp_permohonan_dtl.budget_allocation_id > ext.bm_budget_allocation.budget_allocation_id
+Ref: um_pengajuan_pr.no_pr > ext.sipp_pr.no_pr

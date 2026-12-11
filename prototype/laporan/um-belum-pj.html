@@ -1,0 +1,51 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<link rel="icon" href="data:,">
+<title>UM Belum PJ — Prototype UM & FPP</title>
+<link rel="stylesheet" href="../assets/portal-ui/portal-ui.css">
+<link rel="stylesheet" href="../assets/proto/proto.css">
+</head>
+<body data-menu="laporan/um-belum-pj" data-title="UM Belum PJ" data-root="../">
+<template id="page">
+  <div class="ds-page-header">
+    <div class="ds-page-title"><h1>UM Belum PJ</h1><div class="ds-page-subtitle">UM outstanding yang belum memiliki pertanggungjawaban yang berjalan atau selesai.</div></div>
+  </div>
+  <section class="ds-section">
+    <div id="isi"></div>
+  </section>
+</template>
+<script src="../assets/proto/data.js"></script>
+<script src="../assets/proto/store.js"></script>
+<script src="../assets/proto/ui.js"></script>
+<script src="../assets/proto/shell.js"></script>
+<script src="../assets/portal-ui/portal-ui.js"></script>
+<script>
+(function () {
+  'use strict';
+  var E = UI.esc;
+
+
+  UI.laporan(document.getElementById('isi'), {
+    filters: [{ key: 'lokasi', label: 'Lokasi', type: 'select', options: UI.opsi.lokasi('Semua lokasi') }, { key: 'dept', label: 'Departemen', type: 'select', options: UI.opsi.dept('Semua departemen') }],
+    cols: [
+      { label: 'Departemen', key: 'dept' }, { label: 'Lokasi', key: 'kd_lokasi' }, { label: 'No UM', key: 'no_um' },
+      { label: 'Tgl Pengajuan', render: function (r) { return E(UI.tgl(r.tgl)); } }, { label: 'NIK', key: 'nik' }, { label: 'Pengaju', key: 'nama' }, { label: 'Keterangan', key: 'keterangan' }
+    ],
+    rows: function (f) {
+      // definisi tunggal di store: UM K tanpa PJ non-X
+      return Proto.umBelumPJ().filter(function (u) {
+        if (f.lokasi && u.kd_lokasi !== f.lokasi) return false;
+        if (f.dept && u.kd_departemen !== f.dept) return false;
+        return true;
+      }).map(function (u) {
+        return { dept: UI.deptNama(u.kd_departemen), kd_lokasi: u.kd_lokasi, no_um: u.no_um, tgl: u.tgl_pengajuan, nik: u.nik_pemohon, nama: UI.nama(u.nik_pemohon), keterangan: u.keperluan };
+      });
+    }
+  });
+})();
+</script>
+</body>
+</html>

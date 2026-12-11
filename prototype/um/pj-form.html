@@ -1,0 +1,345 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<link rel="icon" href="data:,">
+<title>Form Pertanggungjawaban UM — Prototype UM & FPP</title>
+<link rel="stylesheet" href="../assets/portal-ui/portal-ui.css">
+<link rel="stylesheet" href="../assets/proto/proto.css">
+</head>
+<body data-menu="um/pj" data-title="Pertanggungjawaban UM" data-root="../">
+<template id="page">
+  <div class="ds-page-header">
+    <div class="ds-page-title"><h1 id="judul">Pertanggungjawaban UM</h1><div class="ds-page-subtitle" id="subjudul"></div></div>
+    <div class="ds-page-actions"><div class="ds-btn-bar" id="aksi"></div></div>
+  </div>
+  <div id="alerts"></div>
+  <section class="ds-section" id="ringkasan"></section>
+  <section class="ds-section" id="bagianRincian"></section>
+  <section class="ds-section">
+    <ul class="ds-tabs" role="tablist">
+      <li><button type="button" class="ds-tabs-link is-active" data-ds-target="#tabProgres">Progres</button></li>
+      <li><button type="button" class="ds-tabs-link" data-ds-target="#tabRiwayat">Riwayat</button></li>
+    </ul>
+    <div class="ds-tabs-content">
+      <div id="tabProgres" class="ds-tabs-panel is-active"></div>
+      <div id="tabRiwayat" class="ds-tabs-panel"></div>
+    </div>
+  </section>
+</template>
+<script src="../assets/proto/data.js"></script>
+<script src="../assets/proto/store.js"></script>
+<script src="../assets/proto/ui.js"></script>
+<script src="../assets/proto/shell.js"></script>
+<script src="../assets/portal-ui/portal-ui.js"></script>
+<script>
+(function () {
+  'use strict';
+  var E = UI.esc;
+  var $ = function (id) { return document.getElementById(id); };
+  var JENIS_DANA = { CX: 'Capex', UM: 'Umum', EV: 'Event' };
+  var JENIS_UM = { NP: 'Non Pembelian', PB: 'Pembelian', BM: 'Budget Menyusul' };
+  var STATUS_PPH = ['P', 'K0', 'S'];
+
+  var S = null;            // state form
+  var UMD = null;          // UM sumber (baca saja)
+  var tabAktif = '#tabProgres';
+
+  // ---------- util ----------
+  function angka(s) { return s === '' || s === null || s === undefined || isNaN(Number(s)) ? 0 : Number(s); }
+  function refStr(l) { return l.budget_allocation_id ? 'A:' + l.budget_allocation_id : (l.no_budget_plan ? 'P:' + l.no_budget_plan : ''); }
+  function refObj(s) { return s.indexOf('A:') === 0 ? { budget_allocation_id: s.slice(2) } : s.indexOf('P:') === 0 ? { no_budget_plan: s.slice(2) } : null; }
+  function opts(list, cur, ph) {
+    return (ph ? '<option value="">' + E(ph) + '</option>' : '') + list.map(function (o) {
+      return '<option value="' + E(o[0]) + '"' + (o[0] === cur ? ' selected' : '') + '>' + E(o[1]) + '</option>';
+    }).join('');
+  }
+  function milik(x) { var u = Proto.user(); return x.nik_pembuat === u.nik || x.nik_pemohon === u.nik; }
+  function bisaUbah() {
+    if (Proto.peran() !== 'Pengaju') return false;
+    if (!S.id) return true;
+    return (S.status === 'N' || S.status === 'RT') && milik(S);
+  }
+  function mu() { return UMD.kd_mata_uang; }
+  function langkah() { return mu() === 'IDR' ? '1' : '0.01'; }
+  function persenPpn() { return Math.round(Proto.db().master.konfig.tarif_ppn * 10000) / 100 + '%'; } // label dari tarif konfigurasi
+  function hitungPpn(dpp) {
+    var v = angka(dpp) * Proto.db().master.konfig.tarif_ppn;
+    return mu() === 'IDR' ? Math.round(v) : Math.round(v * 100) / 100;
+  }
+  function budgetItem(l) {
+    var m = Proto.db().master, r = refObj(l.ref || '');
+    if (!r) return null;
+    return r.budget_allocation_id ? m.alokasi.filter(function (b) { return b.budget_allocation_id === r.budget_allocation_id; })[0]
+      : m.budget.filter(function (b) { return b.no_budget_plan === r.no_budget_plan; })[0];
+  }
+  function jenisBiaya(kd) { return Proto.db().master.jenisBiaya.filter(function (j) { return j.kd_jenis_biaya === kd; })[0] || null; }
+  function coaBaris(l) {
+    if (UMD && UMD.jenis_um === 'PB') return l.coa || ''; // UM Pembelian: COA dari baris PR
+    var b = S.fg === 'Y' ? budgetItem(l) : null, jb = jenisBiaya(l.jb);
+    return (b && b.no_coa) || (jb && jb.no_coa) || l.coa || '';
+  }
+  function barisKosong() {
+    return { ref: '', jb: '', coa: '', proyek: '', atas: '', kw: '', tglkw: '', dpp: '', ppnOn: false, ppnVal: 0, met: '', ket: '', pph: 0, coaPph: '', prid: null };
+  }
+
+  // ---------- state ----------
+  function dariDok(doc) {
+    UMD = Proto.dok('UM', doc.um_pengajuan_id);
+    return { id: doc.id, um: doc.um_pengajuan_id, no_um: doc.no_um, status: doc.status, catatan_return: doc.catatan_return, fg: doc.fg_budget_monitoring,
+      nik_pembuat: doc.nik_pembuat, nik_pemohon: doc.nik_pemohon, nik_approver: doc.nik_approver, kd_unit: doc.kd_unit, kd_departemen: doc.kd_departemen, tgl_pj: doc.tgl_pj,
+      dtl: doc.dtl.map(function (l) {
+        return { ref: refStr(l), jb: l.kd_jenis_biaya || '', coa: l.no_coa || '', proyek: l.kd_proyek || '', atas: l.atas_nama || '', kw: l.no_kwitansi || '', tglkw: l.tgl_kwitansi || '',
+          dpp: String(l.dpp), ppnOn: l.ppn > 0, ppnVal: l.ppn, met: l.meterai ? String(l.meterai) : '', ket: l.keterangan || '', pph: l.pph || 0, coaPph: l.coa_pph || '', prid: l.um_pengajuan_pr_id || null };
+      }) };
+  }
+  function barui(um) {
+    var u = Proto.user(), s = { id: null, um: um.id, no_um: um.no_um, status: 'N', catatan_return: null, fg: um.fg_budget_monitoring,
+      nik_pembuat: u.nik, nik_pemohon: um.nik_pemohon, nik_approver: um.nik_approver, kd_unit: um.kd_unit, kd_departemen: um.kd_departemen, tgl_pj: Proto.today(), dtl: [] };
+    if (um.jenis_um === 'PB') {
+      (um.pr || []).forEach(function (p) {
+        (p.data_pr || []).forEach(function (b) {
+          var l = barisKosong();
+          l.ref = s.fg === 'Y' && b.no_budget_plan ? 'P:' + b.no_budget_plan : ''; l.coa = b.no_coa || ''; l.prid = p.id || null; l.atas = p.nm_vendor || ''; l.dpp = String(b.jumlah); l.ket = b.barang || '';
+          s.dtl.push(l);
+        });
+      });
+    } else if (um.jenis_um === 'NP') {
+      (um.dtl || []).forEach(function (b) {
+        var l = barisKosong();
+        l.ref = s.fg === 'Y' ? refStr(b) : ''; l.coa = b.no_coa || ''; l.dpp = String(b.jumlah); l.ket = b.keterangan || '';
+        s.dtl.push(l);
+      });
+    }
+    if (!s.dtl.length) s.dtl.push(barisKosong());
+    return s;
+  }
+  function daftarItem() {
+    var m = Proto.db().master, jd = UMD.jenis_permintaan_dana;
+    if (jd === 'CX') return m.budget.filter(function (b) { return b.kd_unit === S.kd_unit && b.tipe === 'CX'; }).map(function (b) { return ['P:' + b.no_budget_plan, b.no_budget_plan + ' — ' + b.nm_item]; });
+    if (jd === 'UM') return m.budget.filter(function (b) { return b.kd_unit === S.kd_unit && b.tipe === 'NC'; }).map(function (b) { return ['P:' + b.no_budget_plan, b.no_budget_plan + ' — ' + b.nm_item]; });
+    if (jd === 'EV') return m.alokasi.filter(function (b) { return b.kd_unit === S.kd_unit; }).map(function (b) { return ['A:' + b.budget_allocation_id, b.budget_allocation_id + ' — ' + b.nm_event]; });
+    return [];
+  }
+  function daftarApprover() {
+    return Proto.db().master.hakApprove.filter(function (h) { return h.aktif && h.kd_unit === S.kd_unit && h.kd_departemen === S.kd_departemen && h.nik_approver !== S.nik_pembuat && h.nik_approver !== S.nik_pemohon; })
+      .map(function (h) { return [h.nik_approver, h.nik_approver + ' — ' + UI.nama(h.nik_approver)]; });
+  }
+
+  // ---------- DOM ke state ----------
+  function kumpulkan() {
+    if (!S || !$('f_tgl')) return;
+    S.tgl_pj = $('f_tgl').value;
+    if ($('f_approver')) S.nik_approver = $('f_approver').value;
+    var rows = document.querySelectorAll('[data-dtl]');
+    if (!rows.length) return;
+    var ed = bisaUbah();
+    rows.forEach(function (tr) {
+      var l = S.dtl[+tr.getAttribute('data-dtl')];
+      if (!l) return;
+      function v(c, k) { var e = tr.querySelector(c); if (e) l[k] = e.value; }
+      v('.dtl-ref', 'ref'); v('.dtl-jb', 'jb'); v('.dtl-proyek', 'proyek'); v('.dtl-atas', 'atas'); v('.dtl-kw', 'kw'); v('.dtl-tglkw', 'tglkw');
+      v('.dtl-dpp', 'dpp'); v('.dtl-met', 'met'); v('.dtl-ket', 'ket');
+      var p = tr.querySelector('.dtl-ppn'); if (p) l.ppnOn = p.checked;
+      if (ed) l.ppnVal = l.ppnOn ? hitungPpn(l.dpp) : 0;
+    });
+  }
+  function sinkron() {
+    if (!S.id) return;
+    var doc = Proto.dok('PJ', S.id);
+    if (!doc) return;
+    if (!bisaUbah() || doc.status !== S.status) S = dariDok(doc);
+    else { S.status = doc.status; S.catatan_return = doc.catatan_return; S.fg = doc.fg_budget_monitoring; }
+  }
+
+  // ---------- render ----------
+  function dl(pairs) { return '<dl class="ds-dl">' + pairs.map(function (p) { return '<dt>' + E(p[0]) + '</dt><dd>' + p[1] + '</dd>'; }).join('') + '</dl>'; }
+  function renderRingkasan(ed) {
+    var dis = ed ? '' : ' disabled', m = mu();
+    var kiri = dl([
+      ['No UM', '<a href="pengajuan-form.html?id=' + UMD.id + '">' + E(UMD.no_um) + '</a>'],
+      ['Jenis dana', E(JENIS_DANA[UMD.jenis_permintaan_dana] || UMD.jenis_permintaan_dana)],
+      ['Jenis UM', E(JENIS_UM[UMD.jenis_um] || UMD.jenis_um)],
+      ['Mata Uang', E(m)]
+    ]);
+    var kanan = dl([
+      ['Jumlah', '<span class="proto-mono">' + E(UI.uang(UMD.jumlah, m)) + '</span>'],
+      ['Tgl penyerahan', E(UMD.tgl_penyerahan ? UI.tgl(UMD.tgl_penyerahan) : '-')],
+      ['No bukti', E(UMD.no_bukti || '-')],
+      ['Jatuh tempo', E(UI.tgl(UMD.tgl_jatuh_tempo))]
+    ]);
+    var isian = '<div class="ds-form-grid"><div class="ds-form-label">Tgl PJ <span class="ds-required">*</span></div><div class="ds-form-field"><input type="date" class="ds-input" id="f_tgl" value="' + E(S.tgl_pj) + '"' + dis + '></div>' +
+      '<div class="ds-form-label">Approver <span class="ds-required">*</span></div><div class="ds-form-field"><select class="ds-input" id="f_approver"' + dis + '>' + opts(daftarApprover(), S.nik_approver, 'Pilih approver') + '</select></div></div>';
+    $('ringkasan').innerHTML = '<div class="ds-section-title"><i class="bi bi-wallet2"></i> Ringkasan UM</div><div class="proto-cols">' + kiri + kanan + '</div>' +
+      '<div class="proto-section-gap">' + isian + '</div>';
+  }
+
+  function sel(cls, html, dis) { return '<select class="ds-input ' + cls + '"' + dis + '>' + html + '</select>'; }
+  function inp(cls, val, dis, tipe, extra) { return '<input type="' + (tipe || 'text') + '" class="ds-input ' + cls + '" value="' + E(val) + '"' + (extra || '') + dis + '>'; }
+  function renderRincian(ed) {
+    var dis = ed ? '' : ' disabled', pb = UMD.jenis_um === 'PB', fg = S.fg === 'Y', pph = STATUS_PPH.indexOf(S.status) >= 0, m = mu();
+    var items = fg ? daftarItem() : [], jbs = Proto.db().master.jenisBiaya.filter(function (j) { return j.aktif; }).map(function (j) { return [j.kd_jenis_biaya, j.kd_jenis_biaya + ' — ' + j.nama]; });
+    var rows = S.dtl.map(function (l, i) {
+      var b = fg ? budgetItem(l) : null, h;
+      if (fg && pb) h = '<span>' + E(b ? (b.nm_item || b.nm_event) : '-') + '</span> <i class="bi bi-lock-fill proto-muted" title="Item terkunci dari PR"></i>';
+      else if (fg) h = sel('dtl-ref', opts(items, l.ref, 'Pilih item budget'), dis);
+      else h = sel('dtl-jb', opts(jbs, l.jb, 'Pilih jenis biaya'), dis);
+      if (fg && !pb && b && !b.no_coa) h += sel('dtl-jb', opts(jbs, l.jb, 'Jenis biaya (COA)'), dis);
+      return '<tr data-dtl="' + i + '"><td>' + (i + 1) + '</td><td class="col-item">' + h + '</td>' +
+        '<td class="proto-mono" id="coa_' + i + '">' + E(coaBaris(l) || '-') + '</td>' +
+        '<td>' + inp('dtl-proyek', l.proyek, dis) + '</td><td>' + inp('dtl-atas', l.atas, dis) + '</td><td>' + inp('dtl-kw', l.kw, dis) + '</td>' +
+        '<td class="col-tgl">' + inp('dtl-tglkw', l.tglkw, dis, 'date') + '</td>' +
+        '<td class="col-num">' + inp('dtl-dpp proto-right', l.dpp, dis, 'number', ' min="0" step="' + langkah() + '"') + '</td>' +
+        '<td class="col-ppn"><label class="proto-switch"><input type="checkbox" class="dtl-ppn"' + (l.ppnOn ? ' checked' : '') + dis + '><span>' + E(persenPpn()) + '</span></label> <span class="proto-mono proto-muted" id="ppn_' + i + '"></span></td>' +
+        '<td class="col-num">' + inp('dtl-met proto-right', l.met, dis, 'number', ' min="0" step="' + langkah() + '"') + '</td>' +
+        '<td class="proto-right proto-mono" id="jml_' + i + '"></td>' +
+        '<td>' + inp('dtl-ket', l.ket, dis) + '</td>' +
+        (pph ? '<td class="proto-right proto-mono">' + E(UI.uang(l.pph, m)) + '</td><td class="proto-mono">' + E(l.coaPph || '-') + '</td>' : '') +
+        '<td>' + (ed && !pb && S.dtl.length > 1 ? '<button type="button" class="ds-btn ds-btn-ghost" data-act="hapusBaris" data-i="' + i + '" aria-label="Hapus baris"><i class="bi bi-trash"></i></button>' : '') + '</td></tr>';
+    }).join('');
+    // wajib proyek dari um_user_departemen pembuat PJ pada unit + departemen (sama dengan validasi store)
+    var wp = (Proto.db().master.umUserDepartemen || []).some(function (x) { return x.nik === S.nik_pembuat && x.kd_unit === S.kd_unit && x.kd_departemen === S.kd_departemen && x.wajib_proyek; });
+    var head = '<tr><th>#</th><th>' + (fg ? 'Item Budget' : 'Jenis Biaya') + '</th><th>COA</th><th>Proyek' + (wp ? ' <span class="ds-required">*</span>' : '') + '</th><th>Atas Nama</th><th>No Kwitansi</th><th>Tgl</th>' +
+      '<th class="proto-right">DPP</th><th>PPN</th><th class="proto-right">Meterai</th><th class="proto-right">Jumlah Akhir</th><th>Keterangan</th>' +
+      (pph ? '<th class="proto-right">PPh</th><th>COA PPh</th>' : '') + '<th></th></tr>';
+    $('bagianRincian').innerHTML = '<div class="ds-section-title"><i class="bi bi-list-check"></i> Rincian pemakaian</div>' +
+      (pb ? '<div class="ds-alert ds-alert-info proto-alert-gap" role="alert"><i class="bi bi-cart"></i><div>Baris ditarik dari PR/SPK. Item terkunci; lengkapi data kwitansi.</div></div>' : '') +
+      '<div class="proto-scroll"><table class="ds-table ds-table-sm ds-table-striped proto-pj-table"><thead>' + head + '</thead><tbody>' + rows + '</tbody></table></div>' +
+      (ed && !pb ? '<div class="proto-inline proto-section-gap"><button type="button" class="ds-btn ds-btn-secondary" data-act="tambahBaris"><i class="bi bi-plus-lg"></i><span>Tambah baris</span></button></div>' : '') +
+      '<div class="proto-totals" id="totals"></div><div class="proto-section-gap" id="penyelesaian"></div>';
+  }
+
+  function kartu(label, nilai, neg) {
+    return '<div class="ds-stat-card"><div class="ds-stat-label">' + E(label) + '</div><div class="ds-stat-value' + (neg ? ' proto-neg' : '') + '">' + E(nilai) + '</div></div>';
+  }
+  // ---------- info dinamis (tanpa render ulang; aman saat mengetik) ----------
+  function refreshInfo() {
+    var m = mu(), ed = bisaUbah();
+    var pseudo = { um_pengajuan_id: UMD.id, dtl: S.dtl.map(function (l) { return { dpp: angka(l.dpp), ppn: l.ppnVal, meterai: angka(l.met), pph: l.pph }; }) };
+    var h = Proto.hitungPJ(pseudo);
+    S.dtl.forEach(function (l, i) {
+      var p = $('ppn_' + i), j = $('jml_' + i), c = $('coa_' + i);
+      if (p) p.textContent = l.ppnOn ? UI.uang(l.ppnVal, m) : '';
+      if (j) j.textContent = UI.uang(angka(l.dpp) + l.ppnVal + angka(l.met), m);
+      if (c) c.textContent = coaBaris(l) || '-';
+    });
+    $('totals').innerHTML = kartu('Jumlah UM', UI.uang(UMD.jumlah, m)) + kartu('Total DPP', UI.uang(h.total_dpp, m)) + kartu('Total PPN', UI.uang(h.total_ppn, m)) +
+      kartu('Total Meterai', UI.uang(h.total_meterai, m)) + kartu('Total Pemakaian', UI.uang(h.total_pemakaian, m)) + kartu('Selisih', UI.uang(h.selisih, m), h.selisih < 0);
+    var a = h.penyelesaian === 'BM' ? ['info', 'bi-arrow-down-circle', 'Perkiraan penyelesaian: Karyawan mengembalikan sisa (BM).']
+      : h.penyelesaian === 'BK' ? ['warning', 'bi-arrow-up-circle', 'Perkiraan penyelesaian: Perusahaan membayar kekurangan (BK).']
+      : ['success', 'bi-check-circle', 'Perkiraan penyelesaian: Habis terpakai, terbit JMU.'];
+    $('penyelesaian').innerHTML = '<div class="ds-alert ds-alert-' + a[0] + '" role="alert" data-penyelesaian="' + h.penyelesaian + '"><i class="bi ' + a[1] + '"></i><div>' + E(a[2]) + '</div></div>';
+    return ed;
+  }
+
+  function renderAksi(ed) {
+    var h = '', pengaju = Proto.peran() === 'Pengaju', pemilik = S.id && milik(S);
+    h += '<a class="ds-btn ds-btn-secondary" href="pj.html"><i class="bi bi-arrow-left"></i><span>Kembali</span></a>';
+    if (ed) h += '<button type="button" class="ds-btn ds-btn-secondary" data-act="simpan"><i class="bi bi-save"></i><span>Simpan</span></button>' +
+      '<button type="button" class="ds-btn ds-btn-primary" data-act="ajukan"><i class="bi bi-send"></i><span>Ajukan</span></button>';
+    if (S.id && pengaju && pemilik && ['N', 'A0', 'RT'].indexOf(S.status) >= 0) h += '<button type="button" class="ds-btn ds-btn-danger" data-act="batal"><i class="bi bi-x-circle"></i><span>Batal</span></button>';
+    if (S.id && ['N', 'X'].indexOf(S.status) < 0) h += '<a class="ds-btn ds-btn-secondary" href="../cetak/um-pj.html?id=' + S.id + '"><i class="bi bi-printer"></i><span>Cetak</span></a>';
+    $('aksi').innerHTML = h;
+  }
+
+  function render() {
+    kumpulkan();
+    sinkron();
+    var ed = bisaUbah();
+    $('judul').textContent = 'Pertanggungjawaban ' + S.no_um;
+    $('subjudul').innerHTML = S.id ? UI.badge(S.status, 'PJ') + (ed ? '' : ' <span class="proto-muted">Dokumen hanya dapat dilihat.</span>') : 'Dokumen baru';
+    $('alerts').innerHTML = S.status === 'RT' ? '<div class="ds-alert ds-alert-danger proto-alert-gap" role="alert"><i class="bi bi-arrow-return-left"></i><div><strong>Dikembalikan.</strong> ' + E(S.catatan_return || '-') + '</div></div>' : '';
+    renderRingkasan(ed); renderRincian(ed); renderAksi(ed); refreshInfo();
+    var doc = S.id ? Proto.dok('PJ', S.id) : null;
+    $('tabProgres').innerHTML = UI.stepper('PJ', doc || { status: 'N', id: 0 });
+    $('tabRiwayat').innerHTML = S.id ? UI.riwayat('PJ', S.id) : UI.tabel([], [], { empty: 'Belum ada riwayat.' });
+    document.querySelectorAll('.ds-tabs-link').forEach(function (b) { b.classList.toggle('is-active', b.getAttribute('data-ds-target') === tabAktif); });
+    document.querySelectorAll('.ds-tabs-panel').forEach(function (p) { p.classList.toggle('is-active', '#' + p.id === tabAktif); });
+  }
+
+  // ---------- aksi ----------
+  function draft() {
+    kumpulkan();
+    return { id: S.id || undefined, um_pengajuan_id: S.um, nik_approver: S.nik_approver, tgl_pj: S.tgl_pj,
+      dtl: S.dtl.map(function (l) {
+        var o = S.fg === 'Y' ? (refObj(l.ref) || {}) : {};
+        o.kd_jenis_biaya = l.jb || null; o.no_coa = l.coa || null; o.kd_proyek = l.proyek || null; o.atas_nama = l.atas || null; o.no_kwitansi = l.kw || null; o.tgl_kwitansi = l.tglkw || null;
+        o.dpp = angka(l.dpp); o.ppn = l.ppnVal; o.meterai = angka(l.met); o.keterangan = l.ket || null; o.um_pengajuan_pr_id = l.prid;
+        return o;
+      }) };
+  }
+  function simpan(pesan) {
+    var r = Proto.simpanPJ(draft());
+    if (!r.ok) { UI.hasil(r); return null; }
+    var baru = !S.id;
+    S = dariDok(Proto.dok('PJ', r.id));
+    if (baru) { try { history.replaceState(null, '', 'pj-form.html?id=' + r.id); } catch (e) { /* file:// dapat menolak; abaikan */ } }
+    UI.hasil(r, pesan || 'Pertanggungjawaban ' + S.no_um + ' tersimpan.');
+    return r;
+  }
+  function ajukan() {
+    var awal = S.id ? S.status : 'N';
+    var r = simpan('Draft tersimpan.');
+    if (!r) return;
+    var a = Proto.aksi('PJ', r.id, 'AJUKAN', { statusDiharapkan: awal === 'RT' ? 'RT' : 'N' });
+    UI.hasil(a, 'PJ ' + S.no_um + ' diajukan ke Kabag.');
+    render();
+  }
+  function batal() {
+    Portal.confirm({ title: 'Batalkan PJ?', message: 'PJ untuk ' + S.no_um + ' akan dibatalkan dan UM dapat dipertanggungjawabkan ulang.', variant: 'danger' }).then(function (ok) {
+      if (!ok) return;
+      var a = Proto.aksi('PJ', S.id, 'BATAL', { statusDiharapkan: S.status });
+      UI.hasil(a, 'PJ dibatalkan.');
+      render();
+    });
+  }
+
+  // ---------- event ----------
+  document.addEventListener('change', function (e) {
+    var t = e.target;
+    if (!$('bagianRincian').contains(t) && !$('ringkasan').contains(t)) return;
+    kumpulkan();
+    if (t.classList.contains('dtl-ref') || t.classList.contains('dtl-jb')) render(); else refreshInfo();
+  });
+  document.addEventListener('input', function (e) {
+    var t = e.target;
+    if (t.classList.contains('dtl-dpp') || t.classList.contains('dtl-met')) { kumpulkan(); refreshInfo(); }
+  });
+  document.addEventListener('click', function (e) {
+    var b = e.target.closest ? e.target.closest('[data-act],[data-ds-target]') : null;
+    if (!b) return;
+    var tg = b.getAttribute('data-ds-target');
+    if (tg) { tabAktif = tg; return; }
+    var a = b.getAttribute('data-act');
+    if (a === 'simpan') { simpan(); render(); }
+    else if (a === 'ajukan') ajukan();
+    else if (a === 'batal') batal();
+    else if (a === 'tambahBaris') { kumpulkan(); S.dtl.push(barisKosong()); render(); }
+    else if (a === 'hapusBaris') { kumpulkan(); S.dtl.splice(+b.getAttribute('data-i'), 1); render(); }
+  });
+  window.addEventListener('proto:changed', render);
+
+  function kosong(judul, pesan) {
+    $('judul').textContent = judul;
+    $('ringkasan').innerHTML = '<div class="ds-empty-state"><div class="ds-empty-icon"><i class="bi bi-inbox"></i></div><h3>' + E(pesan) + '</h3><a class="ds-btn ds-btn-secondary" href="pj.html"><span>Kembali ke daftar</span></a></div>';
+    $('bagianRincian').classList.add('proto-hidden');
+  }
+  var id = UI.param('id'), umId = UI.param('um');
+  if (id) {
+    var pdoc = Proto.dok('PJ', +id);
+    if (!pdoc) { kosong('Dokumen tidak ditemukan', 'PJ dengan id ' + id + ' tidak ditemukan.'); return; }
+    S = dariDok(pdoc);
+  } else if (umId) {
+    var um = Proto.dok('UM', +umId);
+    if (!um) { kosong('Dokumen tidak ditemukan', 'UM dengan id ' + umId + ' tidak ditemukan.'); return; }
+    var aktif = Proto.db().pj.filter(function (p) { return p.um_pengajuan_id === um.id && p.status !== 'X'; })[0];
+    if (aktif) S = dariDok(aktif);
+    else if (um.status !== 'K') { kosong('PJ tidak dapat dibuat', 'UM ' + um.no_um + ' berstatus ' + Proto.statusLabel(um.status, 'UM').label + '; PJ hanya untuk UM Outstanding.'); return; }
+    else { UMD = um; S = barui(um); }
+  } else { kosong('Pertanggungjawaban UM', 'Pilih UM dari daftar Perlu PJ.'); return; }
+  render();
+})();
+</script>
+</body>
+</html>

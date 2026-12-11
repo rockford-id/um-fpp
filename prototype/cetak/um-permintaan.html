@@ -1,0 +1,82 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<link rel="icon" href="data:,">
+<title>Cetak Permintaan Uang Muka — Prototype UM & FPP</title>
+<link rel="stylesheet" href="../assets/portal-ui/portal-ui.css">
+<link rel="stylesheet" href="../assets/proto/proto.css">
+</head>
+<body data-menu="um/pengajuan" data-title="Cetak Permintaan Uang Muka" data-root="../">
+<template id="page">
+  <div class="no-print" id="bar"></div>
+  <div id="lembar"></div>
+</template>
+<script src="../assets/proto/data.js"></script>
+<script src="../assets/proto/store.js"></script>
+<script src="../assets/proto/ui.js"></script>
+<script src="../assets/proto/cetak.js"></script>
+<script src="../assets/proto/shell.js"></script>
+<script src="../assets/portal-ui/portal-ui.js"></script>
+<script>
+(function () {
+  'use strict';
+  var E = UI.esc, C = Cetak;
+  var JENIS_DANA = { CX: 'Capex', UM: 'Umum', EV: 'Event' };
+  var JENIS_UM = { NP: 'Non Pembelian', PB: 'Pembelian', BM: 'Budget Menyusul' };
+
+  function lewatTempo(d) {
+    if (d.status !== 'K' || !d.tgl_jatuh_tempo) return 'Tidak';
+    var n = Math.round((Date.parse(Proto.today()) - Date.parse(d.tgl_jatuh_tempo)) / 86400000);
+    return n > 0 ? 'Ya (' + n + ' hari)' : 'Tidak';
+  }
+  function fields(d) {
+    var mu = d.kd_mata_uang;
+    var f = [
+      ['Nomor', E(d.no_um)], ['Tgl', E(UI.tgl(d.tgl_pengajuan))],
+      ['Dibuat oleh', E(UI.nama(d.nik_pembuat))], ['Nama', E(UI.nama(d.nik_pemohon))],
+      ['Bagian', E(C.deptNama(d.kd_departemen))], ['Beban Departemen', E(C.deptNama(d.kd_departemen))],
+      ['Mata Uang', E(mu)], ['Tgl Dibutuhkan', E(UI.tgl(d.tgl_dibutuhkan))],
+      ['Jenis Permintaan Dana', E(JENIS_DANA[d.jenis_permintaan_dana] || '-')], ['Jenis UM', E(JENIS_UM[d.jenis_um] || '-')],
+      ['Sejumlah', E(UI.uang(d.jumlah, mu))], ['Diminta oleh', E(UI.nama(d.nik_pemohon))],
+      ['Terbilang', E(Proto.terbilang(d.jumlah, mu)), true], ['Keperluan', E(d.keperluan), true],
+      ['Status UM', E(Proto.statusLabel(d.status, 'UM').label)], ['UM lewat jatuh tempo', E(lewatTempo(d))],
+      ['Disetujui oleh', E(C.namaAtau(d.user_approve_kabag) || '-')]
+    ];
+    return f;
+  }
+  function rincian(d, gaya) {
+    var mu = d.kd_mata_uang, h;
+    if (d.jenis_um === 'PB' && d.pr && d.pr.length) {
+      h = '<h2 class="proto-cetak-sub">Rincian PR / SPK</h2>' + C.tabel([
+        { h: 'No PR/SPK', f: function (p) { return E(p.no_pr); } }, { h: 'Vendor', f: function (p) { return E(p.nm_vendor); } },
+        { h: 'Jumlah', r: true, f: function (p) { return E(UI.uang(p.jumlah, mu)); } }
+      ], d.pr, [], gaya);
+    } else if (d.jenis_um === 'BM') {
+      h = '<h2 class="proto-cetak-sub">Rincian budget</h2><p>Budget menyusul: dipilih saat Pertanggungjawaban.</p>';
+    } else {
+      h = '<h2 class="proto-cetak-sub">Rincian budget</h2>' + C.tabel([
+        { h: 'No', f: function (l, i) { return i + 1; } },
+        { h: 'Item budget', f: function (l) { return E(l.nm_item_budget || l.no_budget_plan || '-'); } },
+        { h: 'COA', f: function (l) { return E(l.no_coa || '-'); } },
+        { h: 'Keterangan', f: function (l) { return E(l.keterangan || '-'); } },
+        { h: 'Jumlah', r: true, f: function (l) { return E(UI.uang(l.jumlah, mu)); } }
+      ], d.dtl || [], [], gaya);
+    }
+    return h;
+  }
+  function render_v2026_01(d, ctx) {
+    return C.kop('Permintaan Uang Muka', d.kd_unit, 'kiri') + C.ulang(ctx) + C.meta(fields(d)) + rincian(d, 'klasik') +
+      C.ttd([['Pembuat / Pemohon', UI.nama(d.nik_pemohon)], ['Menyetujui', C.namaAtau(d.user_approve_kabag)], ['Mengetahui', C.namaAtau(d.user_approve_verifikasi)]]) + C.foot(ctx);
+  }
+  function render_v2028_01(d, ctx) {
+    return C.kop('Permintaan Uang Muka', d.kd_unit, 'tengah') + C.ulang(ctx) + C.meta(fields(d)) + rincian(d, 'tipis') +
+      C.ttd([['Pemohon', UI.nama(d.nik_pemohon)], ['Atasan', C.namaAtau(d.user_approve_kabag)], ['Verifikator', C.namaAtau(d.user_approve_verifikasi)], ['Mengetahui', '']]) +
+      '<div class="proto-cetak-bawah">' + C.foot(ctx) + C.qr(d.no_um) + '</div>';
+  }
+  Cetak.mulai({ tipe: 'UM', render: { '2026-01': render_v2026_01, '2028-01': render_v2028_01 } });
+})();
+</script>
+</body>
+</html>

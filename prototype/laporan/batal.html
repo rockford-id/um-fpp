@@ -1,0 +1,70 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<link rel="icon" href="data:,">
+<title>Laporan Dokumen Batal — Prototype UM & FPP</title>
+<link rel="stylesheet" href="../assets/portal-ui/portal-ui.css">
+<link rel="stylesheet" href="../assets/proto/proto.css">
+</head>
+<body data-menu="laporan/batal" data-title="Laporan Dokumen Batal" data-root="../">
+<template id="page">
+  <div class="ds-page-header">
+    <div class="ds-page-title"><h1>Laporan Dokumen Batal</h1><div class="ds-page-subtitle">Dokumen UM dan FPP berstatus Batal, dipisah per bagian. Subtotal per mata uang.</div></div>
+  </div>
+  <section class="ds-section">
+    <div id="isi"></div>
+  </section>
+</template>
+<script src="../assets/proto/data.js"></script>
+<script src="../assets/proto/store.js"></script>
+<script src="../assets/proto/ui.js"></script>
+<script src="../assets/proto/shell.js"></script>
+<script src="../assets/portal-ui/portal-ui.js"></script>
+<script>
+(function () {
+  'use strict';
+  var E = UI.esc;
+
+
+  function tglBatal(tipe, x) {
+    if (x.tgl_batal) return String(x.tgl_batal).slice(0, 10);
+    var r = Proto.db().riwayat.filter(function (h) { return h.dokumen_tipe === tipe && h.dokumen_id === x.id && h.aksi === 'BATAL'; }).pop();
+    return r ? String(r.created_at).slice(0, 10) : null;
+  }
+  var BULAN = ['Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'];
+  function opsiTahun() {
+    var t = {}; t[Proto.today().slice(0, 4)] = 1;
+    Proto.db().um.concat(Proto.db().fpp).forEach(function (x) { if (x.status === 'X') { var b = tglBatal(x.no_fpp ? 'FPP' : 'UM', x); if (b) t[b.slice(0, 4)] = 1; } });
+    return [{ v: '', l: 'Semua tahun' }].concat(Object.keys(t).sort().reverse().map(function (y) { return { v: y, l: y }; }));
+  }
+  UI.laporan(document.getElementById('isi'), {
+    filters: [
+      { key: 'bulan', label: 'Bulan', type: 'select', options: [{ v: '', l: 'Semua bulan' }].concat(BULAN.map(function (b, i) { return { v: ('0' + (i + 1)).slice(-2), l: b }; })) },
+      { key: 'tahun', label: 'Tahun', type: 'select', options: opsiTahun }
+    ],
+    groupBy: 'kd_mata_uang',
+    sectionBy: { key: 'bagian', urut: ['UM', 'FPP'], label: { UM: 'Bagian UM', FPP: 'Bagian FPP' } },
+    empty: 'Tidak ada dokumen batal',
+    cols: [
+      { label: 'No', key: 'no' }, { label: 'Tgl Pengajuan', render: function (r) { return E(UI.tgl(r.tgl)); } }, { label: 'Tgl Batal', render: function (r) { return E(UI.tgl(r.tgl_batal)); } },
+      { label: 'NIK', key: 'nik' }, { label: 'Nama', key: 'nama' }, { label: 'Bagian', key: 'dept' }, { label: 'Mata Uang', key: 'kd_mata_uang' },
+      { label: 'Jumlah', key: 'jumlah', sum: true }, { label: 'Keperluan', key: 'keperluan' }
+    ],
+    rows: function (f) {
+      var d = Proto.db(), out = [];
+      d.um.filter(function (x) { return x.status === 'X'; }).forEach(function (x) { out.push({ bagian: 'UM', no: x.no_um, tgl: x.tgl_pengajuan, tgl_batal: tglBatal('UM', x), x: x, jumlah: x.jumlah, keperluan: x.keperluan }); });
+      d.fpp.filter(function (x) { return x.status === 'X'; }).forEach(function (x) { out.push({ bagian: 'FPP', no: x.no_fpp, tgl: x.tgl_fpp, tgl_batal: tglBatal('FPP', x), x: x, jumlah: x.jumlah_akhir, keperluan: x.keterangan }); });
+      return out.filter(function (r) {
+        var b = r.tgl_batal || '';
+        return (!f.tahun || b.slice(0, 4) === f.tahun) && (!f.bulan || b.slice(5, 7) === f.bulan);
+      }).map(function (r) {
+        r.nik = r.x.nik_pemohon; r.nama = UI.nama(r.x.nik_pemohon); r.dept = UI.deptNama(r.x.kd_departemen); r.kd_mata_uang = r.x.kd_mata_uang; return r;
+      });
+    }
+  });
+})();
+</script>
+</body>
+</html>

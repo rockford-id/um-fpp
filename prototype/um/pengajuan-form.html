@@ -1,0 +1,378 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<link rel="icon" href="data:,">
+<title>Form Pengajuan UM — Prototype UM & FPP</title>
+<link rel="stylesheet" href="../assets/portal-ui/portal-ui.css">
+<link rel="stylesheet" href="../assets/proto/proto.css">
+</head>
+<body data-menu="um/pengajuan" data-title="Pengajuan UM" data-root="../">
+<template id="page">
+  <div class="ds-page-header">
+    <div class="ds-page-title"><h1 id="judul">Pengajuan UM</h1><div class="ds-page-subtitle" id="subjudul"></div></div>
+    <div class="ds-page-actions"><div class="ds-btn-bar" id="aksi"></div></div>
+  </div>
+  <div id="alerts"></div>
+  <div class="proto-layout">
+    <div>
+      <section class="ds-section" id="formUtama"></section>
+      <section class="ds-section" id="bagianJenis"></section>
+      <section class="ds-section">
+        <ul class="ds-tabs" role="tablist">
+          <li><button type="button" class="ds-tabs-link is-active" data-ds-target="#tabProgres">Progres</button></li>
+          <li><button type="button" class="ds-tabs-link" data-ds-target="#tabRiwayat">Riwayat</button></li>
+        </ul>
+        <div class="ds-tabs-content">
+          <div id="tabProgres" class="ds-tabs-panel is-active"></div>
+          <div id="tabRiwayat" class="ds-tabs-panel"></div>
+        </div>
+      </section>
+    </div>
+    <aside class="proto-side">
+      <div class="ds-section-title"><i class="bi bi-speedometer2"></i> Limit outstanding <span class="ds-section-meta" id="limitMu"></span></div>
+      <div id="limitPanel" class="proto-side"></div>
+    </aside>
+  </div>
+</template>
+<script src="../assets/proto/data.js"></script>
+<script src="../assets/proto/store.js"></script>
+<script src="../assets/proto/ui.js"></script>
+<script src="../assets/proto/shell.js"></script>
+<script src="../assets/portal-ui/portal-ui.js"></script>
+<script>
+(function () {
+  'use strict';
+  var E = UI.esc;
+  var $ = function (id) { return document.getElementById(id); };
+  var JENIS_DANA = [['CX', 'Capex'], ['UM', 'Umum'], ['EV', 'Event']];
+  var JENIS_UM = [['NP', 'Non Pembelian'], ['PB', 'Pembelian'], ['BM', 'Budget Menyusul']];
+
+  var S = null;          // state form
+  var tabAktif = '#tabProgres';
+
+  // ---------- state ----------
+  function refStr(l) { return l.budget_allocation_id ? 'A:' + l.budget_allocation_id : (l.no_budget_plan ? 'P:' + l.no_budget_plan : ''); }
+  function refObj(s) { return s.indexOf('A:') === 0 ? { budget_allocation_id: s.slice(2) } : s.indexOf('P:') === 0 ? { no_budget_plan: s.slice(2) } : null; }
+
+  function dariDok(doc) {
+    return {
+      id: doc.id, no_um: doc.no_um, status: doc.status, catatan_return: doc.catatan_return, fg: doc.fg_budget_monitoring, kd_unit: doc.kd_unit,
+      nik_pembuat: doc.nik_pembuat, kd_departemen: doc.kd_departemen, nik_pemohon: doc.nik_pemohon, nik_approver: doc.nik_approver,
+      jenis_permintaan_dana: doc.jenis_permintaan_dana, jenis_um: doc.jenis_um, kd_mata_uang: doc.kd_mata_uang, jumlah: String(doc.jumlah),
+      tgl_pengajuan: doc.tgl_pengajuan, tgl_dibutuhkan: doc.tgl_dibutuhkan || '', tgl_jatuh_tempo: doc.tgl_jatuh_tempo, no_reff: doc.no_reff || '',
+      keperluan: doc.keperluan,
+      dtl: (doc.dtl || []).map(function (l) { return { ref: refStr(l), jumlah: String(l.jumlah), keterangan: l.keterangan || '' }; }),
+      pr: (doc.pr || []).map(function (p) { return p.no_pr; })
+    };
+  }
+  function barui() {
+    var u = Proto.user(), d = Proto.db();
+    return {
+      id: null, no_um: '', status: 'N', catatan_return: null, fg: 'Y', kd_unit: u.kd_unit, nik_pembuat: u.nik,
+      kd_departemen: u.kd_departemen, nik_pemohon: u.nik, nik_approver: '', jenis_permintaan_dana: '', jenis_um: '', kd_mata_uang: 'IDR', jumlah: '',
+      tgl_pengajuan: Proto.today(), tgl_dibutuhkan: '', tgl_jatuh_tempo: null,
+      no_reff: '', keperluan: '', dtl: [{ ref: '', jumlah: '', keterangan: '' }], pr: []
+    };
+  }
+  function milik(doc) { var u = Proto.user(); return doc.nik_pembuat === u.nik || doc.nik_pemohon === u.nik; }
+  function bisaUbah() {
+    if (Proto.peran() !== 'Pengaju') return false;
+    if (!S.id) return true;
+    return (S.status === 'N' || S.status === 'RT') && milik(S);
+  }
+  function angka(s) { return s === '' || s === null || s === undefined ? 0 : Number(s); }
+
+  // ---------- baca DOM ke state ----------
+  function val(id) { var e = $(id); return e ? e.value : undefined; }
+  function kumpulkan() {
+    if (!$('f_keperluan')) return;
+    var m = { f_dept: 'kd_departemen', f_approver: 'nik_approver', f_jdana: 'jenis_permintaan_dana', f_jum: 'jenis_um',
+      f_mu: 'kd_mata_uang', f_jumlah: 'jumlah', f_butuh: 'tgl_dibutuhkan', f_reff: 'no_reff', f_keperluan: 'keperluan' };
+    Object.keys(m).forEach(function (id) { var v = val(id); if (v !== undefined) S[m[id]] = v; });
+    var rows = document.querySelectorAll('[data-dtl]');
+    if (rows.length) {
+      var arr = [];
+      rows.forEach(function (tr) {
+        var i = +tr.getAttribute('data-dtl');
+        arr[i] = { ref: tr.querySelector('.dtl-ref').value, jumlah: tr.querySelector('.dtl-jum').value, keterangan: tr.querySelector('.dtl-ket').value };
+      });
+      S.dtl = arr;
+    }
+  }
+  function sinkron() {
+    if (S.id) {
+      var doc = Proto.dok('UM', S.id);
+      if (!doc) return;
+      var edit = bisaUbah();
+      if (!edit || doc.status !== S.status) { S = dariDok(doc); }
+      else { S.no_um = doc.no_um; S.status = doc.status; S.catatan_return = doc.catatan_return; S.fg = doc.fg_budget_monitoring; }
+    } else {
+      S.fg = Proto._.unitFlag(S.kd_unit) ? 'Y' : 'N';
+      if (S.fg !== 'Y' && S.jenis_um === 'BM') S.jenis_um = '';
+    }
+    if (bisaUbah()) { // approver terpilih otomatis bila belum ada / tidak valid
+      var ap = daftarApprover();
+      if (!ap.some(function (x) { return x[0] === S.nik_approver; })) S.nik_approver = ap.length ? ap[0][0] : '';
+    }
+  }
+
+  // ---------- util opsi ----------
+  function opts(list, cur, ph) {
+    return (ph ? '<option value="">' + E(ph) + '</option>' : '') + list.map(function (o) {
+      return '<option value="' + E(o[0]) + '"' + (o[0] === cur ? ' selected' : '') + '>' + E(o[1]) + '</option>';
+    }).join('');
+  }
+  function daftarApprover() {
+    var d = Proto.db();
+    return d.master.hakApprove.filter(function (h) { return h.aktif && h.kd_unit === S.kd_unit && h.kd_departemen === S.kd_departemen && h.nik_approver !== S.nik_pembuat && h.nik_approver !== S.nik_pemohon; })
+      .map(function (h) { return [h.nik_approver, h.nik_approver + ' — ' + UI.nama(h.nik_approver)]; });
+  }
+  function daftarItem() {
+    var m = Proto.db().master;
+    if (S.jenis_permintaan_dana === 'CX') return m.budget.filter(function (b) { return b.kd_unit === S.kd_unit && b.tipe === 'CX'; }).map(function (b) { return ['P:' + b.no_budget_plan, b.no_budget_plan + ' — ' + b.nm_item]; });
+    if (S.jenis_permintaan_dana === 'UM') return m.budget.filter(function (b) { return b.kd_unit === S.kd_unit && b.tipe === 'NC'; }).map(function (b) { return ['P:' + b.no_budget_plan, b.no_budget_plan + ' — ' + b.nm_item]; });
+    if (S.jenis_permintaan_dana === 'EV') return m.alokasi.filter(function (b) { return b.kd_unit === S.kd_unit; }).map(function (b) { return ['A:' + b.budget_allocation_id, b.budget_allocation_id + ' — ' + b.nm_event]; });
+    return [];
+  }
+  function sisaBaris(l) {
+    var r = refObj(l.ref);
+    if (!r) return null;
+    return Proto._.sisaDari(Proto.db(), r, { doc_app: 'UM', doc_type: 'UM', doc_no: S.no_um });
+  }
+  function adaBudget() { return S.fg === 'Y' && S.jenis_um === 'NP'; }
+
+  // ---------- render ----------
+  function field(label, html, req, hint) {
+    return '<div class="ds-form-label">' + E(label) + (req ? ' <span class="ds-required">*</span>' : '') + '</div><div class="ds-form-field">' + html + (hint ? '<small class="ds-helper">' + E(hint) + '</small>' : '') + '</div>';
+  }
+  function renderForm(ed) {
+    var d = Proto.db(), dis = ed ? '' : ' disabled';
+    var depts = d.master.departemen.map(function (x) { return [x.kd_departemen, x.kd_departemen + ' — ' + x.nama]; });
+    var mus = Object.keys(d.master.kurs).map(function (k) { return [k, k]; });
+    var jum = JENIS_UM.filter(function (j) { return j[0] !== 'BM' || S.fg === 'Y'; });
+    var kiri =
+      field('No UM', '<input class="ds-input" id="f_no" value="' + E(S.no_um || '') + '" placeholder="Otomatis saat disimpan" disabled>') +
+      field('Tgl', '<input class="ds-input" id="f_tgl" value="' + E(UI.tgl(S.tgl_pengajuan)) + '" disabled>', false, S.id ? '' : 'Otomatis tanggal hari ini.') +
+      field('Departemen', '<select class="ds-input" id="f_dept"' + dis + '>' + opts(depts, S.kd_departemen) + '</select>', true) +
+      field('Diminta oleh', '<input class="ds-input" id="f_pemohon" value="' + E(S.nik_pemohon + ' — ' + UI.nama(S.nik_pemohon)) + '" disabled>', false, S.id ? '' : 'Sesuai user login.') +
+      field('Approver', '<select class="ds-input" id="f_approver"' + dis + '>' + opts(daftarApprover(), S.nik_approver, 'Pilih approver') + '</select>', true, 'Sesuai hak approve unit dan departemen.') +
+      field('Keperluan', '<textarea class="ds-input" id="f_keperluan" rows="3"' + dis + '>' + E(S.keperluan) + '</textarea>', true);
+    var kanan =
+      field('Jenis Permintaan Dana', '<select class="ds-input" id="f_jdana"' + dis + '>' + opts(JENIS_DANA, S.jenis_permintaan_dana, 'Pilih jenis') + '</select>', true) +
+      field('Jenis UM', '<select class="ds-input" id="f_jum"' + dis + '>' + opts(jum, S.jenis_um, 'Pilih jenis UM') + '</select>', true) +
+      field('Mata Uang', '<select class="ds-input" id="f_mu"' + dis + '>' + opts(mus, S.kd_mata_uang) + '</select>', true) +
+      field('Jumlah', '<input type="number" class="ds-input" id="f_jumlah" min="0" step="' + (S.kd_mata_uang === 'IDR' ? '1' : '0.01') + '" value="' + E(S.jumlah) + '"' + dis + '>', true,
+        S.kd_mata_uang === 'IDR' ? 'IDR berupa bilangan bulat.' : 'Maksimal 2 desimal.') +
+      field('Tgl Dibutuhkan', '<input type="date" class="ds-input" id="f_butuh" value="' + E(S.tgl_dibutuhkan) + '"' + dis + '>') +
+      field('Jatuh Tempo', '<input class="ds-input" id="f_jt" value="' + E(S.tgl_jatuh_tempo ? UI.tgl(S.tgl_jatuh_tempo) : '—') + '" disabled>', false,
+        S.tgl_jatuh_tempo ? 'Ubah jatuh tempo lewat menu Perpanjangan UM.' : 'Terisi otomatis saat Finance menyerahkan dana.') +
+      field('No Reff', '<input class="ds-input" id="f_reff" value="' + E(S.no_reff) + '"' + dis + '>');
+    $('formUtama').innerHTML = '<div class="ds-section-title"><i class="bi bi-info-circle"></i> Data pengajuan</div>' +
+      '<div class="proto-cols"><div class="ds-form-grid">' + kiri + '</div><div class="ds-form-grid">' + kanan + '</div></div>';
+  }
+
+  function renderJenis(ed) {
+    var el = $('bagianJenis'), dis = ed ? '' : ' disabled', h = '';
+    if (S.jenis_um === 'BM') {
+      h = '<div class="ds-alert ds-alert-info" role="alert"><i class="bi bi-info-circle"></i><div>Budget dipilih saat Pertanggungjawaban.</div></div>';
+    } else if (S.jenis_um === 'PB') {
+      var d = Proto.db();
+      var prs = S.pr.map(function (n) { return d.master.pr.filter(function (p) { return p.no_pr === n; })[0]; }).filter(Boolean);
+      h = '<div class="ds-section-title"><i class="bi bi-cart"></i> PR/SPK SIPP</div>' +
+        (ed ? '<div class="proto-inline proto-alert-gap"><button type="button" class="ds-btn ds-btn-secondary" data-act="pilihPR"><i class="bi bi-search"></i><span>Pilih PR/SPK</span></button></div>' : '') +
+        (prs.length ? UI.tabel([
+          { label: 'No PR/SPK', key: 'no_pr' },
+          { label: 'Tgl PR', render: function (p) { return UI.tgl(p.tgl_pr); } },
+          { label: 'Vendor', key: 'nm_vendor' },
+          { label: 'Jumlah', align: 'right', render: function (p) { return '<span class="proto-mono">' + E(UI.uang(p.jumlah, 'IDR')) + '</span>'; } },
+          { label: '', render: function (p) { return ed ? '<button type="button" class="ds-btn ds-btn-ghost" data-act="hapusPR" data-no="' + E(p.no_pr) + '" aria-label="Hapus PR"><i class="bi bi-x-lg"></i></button>' : ''; } }
+        ], prs) : '<div class="proto-muted">Belum ada PR/SPK dipilih.</div>');
+    } else if (adaBudget()) {
+      var items = daftarItem();
+      var rows = S.dtl.map(function (l, i) {
+        return '<tr data-dtl="' + i + '"><td>' + (i + 1) + '</td>' +
+          '<td><select class="ds-input dtl-ref"' + dis + '>' + opts(items, l.ref, S.jenis_permintaan_dana ? 'Pilih item budget' : 'Pilih jenis permintaan dana dahulu') + '</select></td>' +
+          '<td class="proto-right proto-mono" id="sisa_' + i + '"></td>' +
+          '<td><input type="number" class="ds-input dtl-jum" min="0" step="' + (S.kd_mata_uang === 'IDR' ? '1' : '0.01') + '" value="' + E(l.jumlah) + '"' + dis + '></td>' +
+          '<td><input class="ds-input dtl-ket" value="' + E(l.keterangan) + '"' + dis + '></td>' +
+          '<td>' + (ed && S.dtl.length > 1 ? '<button type="button" class="ds-btn ds-btn-ghost" data-act="hapusBaris" data-i="' + i + '" aria-label="Hapus baris"><i class="bi bi-trash"></i></button>' : '') + '</td></tr>';
+      }).join('');
+      var kolItem = S.jenis_permintaan_dana === 'CX' ? 'Item Capex' : S.jenis_permintaan_dana === 'EV' ? 'Alokasi Event' : 'Item Non Capex';
+      h = '<div class="ds-section-title"><i class="bi bi-list-check"></i> Rincian budget</div>' +
+        '<table class="ds-table ds-table-sm ds-table-striped"><thead><tr><th class="proto-col-idx">#</th><th>' + E(kolItem) + '</th><th class="proto-right">Sisa Budget</th><th class="proto-col-jml">Jumlah (' + E(S.kd_mata_uang) + ')</th><th>Keterangan</th><th class="proto-col-aksi"></th></tr></thead><tbody>' + rows + '</tbody></table>' +
+        '<div class="proto-inline proto-section-gap">' + (ed ? '<button type="button" class="ds-btn ds-btn-secondary" data-act="tambahBaris"><i class="bi bi-plus-lg"></i><span>Tambah baris</span></button>' : '') +
+        '<span id="totalInfo" class="proto-mono"></span></div>' +
+        (S.kd_mata_uang !== 'IDR' ? '<small class="ds-helper">Sisa budget dalam IDR; jumlah dikonversi dengan kurs referensi (' + E(S.kd_mata_uang) + ' = ' + E(UI.uang(Proto.db().master.kurs[S.kd_mata_uang], 'IDR')) + ').</small>' : '');
+    }
+    el.classList.toggle('proto-hidden', !h);
+    el.innerHTML = h;
+  }
+
+  // ---------- info dinamis (tanpa render ulang; aman saat mengetik) ----------
+  function refreshInfo() {
+    var ti = $('totalInfo');
+    if (ti) {
+      var tot = S.dtl.reduce(function (s, l) { return s + angka(l.jumlah); }, 0), jml = angka(S.jumlah), sama = Math.abs(tot - jml) < 0.005;
+      ti.innerHTML = 'Total rincian: <b>' + E(UI.uang(tot, S.kd_mata_uang)) + '</b> dari Jumlah <b>' + E(UI.uang(jml, S.kd_mata_uang)) + '</b> ' +
+        (sama ? '<span class="ds-badge ds-badge-success">Sama</span>' : '<span class="ds-badge ds-badge-danger">Belum sama</span>');
+      var kurs = Proto.db().master.kurs[S.kd_mata_uang] || 1;
+      S.dtl.forEach(function (l, i) {
+        var c = $('sisa_' + i); if (!c) return;
+        var s = sisaBaris(l);
+        if (s === null) { c.textContent = '-'; c.className = 'proto-mono'; return; }
+        c.textContent = UI.uang(s, 'IDR');
+        c.className = 'proto-mono' + (Math.round(angka(l.jumlah) * kurs) > s ? ' proto-neg' : '');
+      });
+    }
+    renderLimit();
+  }
+  function kartu(label, nilai, sub, neg) {
+    return '<div class="ds-stat-card"><div class="ds-stat-label">' + E(label) + '</div><div class="ds-stat-value' + (neg ? ' proto-neg' : '') + '">' + nilai +
+      '</div><div class="ds-stat-delta' + (neg ? ' proto-neg' : ' proto-muted') + '">' + sub + '</div></div>';
+  }
+  function renderLimit() {
+    var mu = S.kd_mata_uang, li = Proto.limitInfo(S.nik_pemohon, mu), ed = bisaUbah();
+    $('limitMu').textContent = mu;
+    var tanpa = li.maks_qty === null;
+    var h = kartu('Outstanding jatuh tempo', li.jatuh_tempo.qty + ' UM', E(UI.uang(li.jatuh_tempo.jumlah, mu)), li.jatuh_tempo.qty > 0) +
+      kartu('Outstanding belum jatuh tempo', li.belum.qty + ' UM', E(UI.uang(li.belum.jumlah, mu))) +
+      kartu('Limit maksimum', tanpa ? 'Tanpa limit' : li.maks_qty + ' UM', tanpa ? 'Belum ada limit untuk ' + E(mu) : E(UI.uang(li.maks_jumlah, mu))) +
+      kartu('Saldo limit', tanpa ? '-' : li.saldo.qty + ' UM', tanpa ? '' : E(UI.uang(li.saldo.jumlah, mu)), !tanpa && (li.saldo.qty < 0 || li.saldo.jumlah < 0));
+    if (ed && !tanpa) {
+      var lewat = li.saldo.qty < 1 ? 'Jumlah UM outstanding sudah mencapai limit.' : (angka(S.jumlah) > li.saldo.jumlah ? 'Jumlah pengajuan melebihi saldo limit ' + UI.uang(li.saldo.jumlah, mu) + '.' : '');
+      if (lewat) h += '<div class="ds-alert ds-alert-warning" role="alert"><i class="bi bi-exclamation-triangle"></i><div>' + E(lewat) + ' Pengajuan akan diblokir saat diajukan.</div></div>';
+    }
+    $('limitPanel').innerHTML = h;
+  }
+
+  function renderAksi(ed) {
+    var h = '', pengaju = Proto.peran() === 'Pengaju', pemilik = S.id && milik(S);
+    h += '<a class="ds-btn ds-btn-secondary" href="pengajuan.html"><i class="bi bi-arrow-left"></i><span>Kembali</span></a>';
+    if (ed) h += '<button type="button" class="ds-btn ds-btn-secondary" data-act="simpan"><i class="bi bi-save"></i><span>Simpan</span></button>' +
+      '<button type="button" class="ds-btn ds-btn-primary" data-act="ajukan"><i class="bi bi-send"></i><span>Ajukan</span></button>';
+    if (S.id && pengaju && pemilik && ['N', 'A0', 'RT'].indexOf(S.status) >= 0) h += '<button type="button" class="ds-btn ds-btn-danger" data-act="batal"><i class="bi bi-x-circle"></i><span>Batal</span></button>';
+    if (S.id && ['N', 'X'].indexOf(S.status) < 0) h += '<a class="ds-btn ds-btn-secondary" href="../cetak/um-permintaan.html?id=' + S.id + '"><i class="bi bi-printer"></i><span>Cetak</span></a>';
+    if (S.id && S.status === 'K' && pengaju && pemilik) h += '<a class="ds-btn ds-btn-primary" href="pj-form.html?um=' + S.id + '"><i class="bi bi-journal-check"></i><span>Buat PJ</span></a>';
+    $('aksi').innerHTML = h;
+  }
+
+  function render() {
+    if (!S) S = barui();
+    kumpulkan();
+    sinkron();
+    var ed = bisaUbah();
+    $('judul').textContent = S.id ? S.no_um : 'Tambah Pengajuan UM';
+    $('subjudul').innerHTML = S.id ? UI.badge(S.status, 'UM') + (ed ? '' : ' <span class="proto-muted">Dokumen hanya dapat dilihat.</span>') : 'Dokumen baru';
+    $('alerts').innerHTML = S.status === 'RT' ? '<div class="ds-alert ds-alert-danger proto-alert-gap" role="alert"><i class="bi bi-arrow-return-left"></i><div><strong>Dikembalikan.</strong> ' + E(S.catatan_return || '-') + '</div></div>' : '';
+    renderForm(ed); renderJenis(ed); renderAksi(ed); refreshInfo();
+    var doc = S.id ? Proto.dok('UM', S.id) : null;
+    $('tabProgres').innerHTML = UI.stepper('UM', doc || { status: 'N', id: 0 });
+    $('tabRiwayat').innerHTML = S.id ? UI.riwayat('UM', S.id) : UI.tabel([], [], { empty: 'Belum ada riwayat.' });
+    document.querySelectorAll('.ds-tabs-link').forEach(function (b) { b.classList.toggle('is-active', b.getAttribute('data-ds-target') === tabAktif); });
+    document.querySelectorAll('.ds-tabs-panel').forEach(function (p) { p.classList.toggle('is-active', '#' + p.id === tabAktif); });
+  }
+
+  // ---------- aksi ----------
+  function draft() {
+    kumpulkan();
+    var dtl = S.fg === 'Y' && S.jenis_um === 'NP' ? S.dtl.map(function (l) {
+      var o = refObj(l.ref) || {}; o.jumlah = angka(l.jumlah); o.keterangan = l.keterangan || null; return o;
+    }) : [];
+    return { id: S.id || undefined, kd_departemen: S.kd_departemen, nik_pemohon: S.nik_pemohon, nik_approver: S.nik_approver,
+      jenis_permintaan_dana: S.jenis_permintaan_dana, jenis_um: S.jenis_um, kd_mata_uang: S.kd_mata_uang, jumlah: angka(S.jumlah),
+      tgl_pengajuan: S.tgl_pengajuan, tgl_dibutuhkan: S.tgl_dibutuhkan || null, tgl_jatuh_tempo: S.tgl_jatuh_tempo, no_reff: S.no_reff || null,
+      keperluan: S.keperluan, dtl: dtl, pr: S.jenis_um === 'PB' ? S.pr.map(function (n) { return { no_pr: n }; }) : [] };
+  }
+  function simpan(pesan) {
+    var r = Proto.simpanUM(draft());
+    if (!r.ok) { UI.hasil(r); return null; }
+    var baru = !S.id;
+    S = dariDok(Proto.dok('UM', r.id));
+    if (baru) { try { history.replaceState(null, '', 'pengajuan-form.html?id=' + r.id); } catch (e) { /* file:// dapat menolak; abaikan */ } }
+    UI.hasil(r, pesan || ('UM ' + r.no_um + ' tersimpan.'));
+    return r;
+  }
+  function ajukan() {
+    var awal = S.id ? S.status : 'N';
+    var r = simpan('Draft tersimpan.');
+    if (!r) return;
+    var a = Proto.aksi('UM', r.id, 'AJUKAN', { statusDiharapkan: S.id && awal === 'RT' ? 'RT' : 'N' });
+    UI.hasil(a, 'UM ' + r.no_um + ' diajukan ke Kabag.');
+    render();
+  }
+  function batal() {
+    Portal.confirm({ title: 'Batalkan pengajuan?', message: 'UM ' + S.no_um + ' akan dibatalkan dan tidak dapat diproses lagi.', variant: 'danger' }).then(function (ok) {
+      if (!ok) return;
+      var a = Proto.aksi('UM', S.id, 'BATAL', { statusDiharapkan: S.status });
+      UI.hasil(a, 'UM dibatalkan.');
+      render();
+    });
+  }
+  function pilihPR() {
+    var d = Proto.db();
+    var baris = d.master.pr.map(function (p) {
+      return '<tr><td><input type="checkbox" class="pr-cek" value="' + E(p.no_pr) + '"' + (S.pr.indexOf(p.no_pr) >= 0 ? ' checked' : '') + ' aria-label="Pilih ' + E(p.no_pr) + '"></td>' +
+        '<td>' + E(p.no_pr) + '</td><td>' + E(UI.tgl(p.tgl_pr)) + '</td><td>' + E(p.nm_vendor) + '</td><td class="proto-right proto-mono">' + E(UI.uang(p.jumlah, 'IDR')) + '</td></tr>';
+    }).join('');
+    var m = Portal.modal({
+      title: 'Pilih PR/SPK (SIPP)', size: 'lg',
+      html: '<table class="ds-table ds-table-sm ds-table-striped"><thead><tr><th class="proto-col-idx"></th><th>No PR/SPK</th><th>Tgl PR</th><th>Vendor</th><th class="proto-right">Jumlah</th></tr></thead><tbody>' + baris + '</tbody></table>',
+      footer: '<button type="button" class="ds-btn ds-btn-secondary" data-ds-modal-action="close">Batal</button><button type="button" class="ds-btn ds-btn-primary" data-pr-ok>Pilih</button>'
+    });
+    m.element.querySelector('[data-pr-ok]').addEventListener('click', function () {
+      kumpulkan();
+      S.pr = [].map.call(m.element.querySelectorAll('.pr-cek:checked'), function (c) { return c.value; });
+      var tot = S.pr.reduce(function (s, n) { var p = d.master.pr.filter(function (x) { return x.no_pr === n; })[0]; return s + (p ? p.jumlah : 0); }, 0);
+      if (S.kd_mata_uang === 'IDR' && !angka(S.jumlah) && tot) S.jumlah = String(tot);
+      m.close();
+      render();
+    });
+  }
+
+  // ---------- event ----------
+  var STRUKTUR = { f_dept: 1, f_jdana: 1, f_jum: 1, f_mu: 1 };
+  document.addEventListener('change', function (e) {
+    var t = e.target, id = t.id;
+    if (!$('formUtama').contains(t) && !$('bagianJenis').contains(t)) return;
+    kumpulkan();
+    if (id === 'f_dept') {
+      S.nik_approver = '';
+    }
+        if (id === 'f_jdana') S.dtl = [{ ref: '', jumlah: '', keterangan: '' }];
+    if (id === 'f_dept' || id === 'f_pemohon') { var ap = daftarApprover(); if (!ap.some(function (x) { return x[0] === S.nik_approver; })) S.nik_approver = ap.length ? ap[0][0] : ''; }
+    if (STRUKTUR[id] || t.classList.contains('dtl-ref')) render(); else refreshInfo();
+  });
+  document.addEventListener('input', function (e) {
+    var t = e.target;
+    if (t.id === 'f_jumlah' || t.classList.contains('dtl-jum')) { kumpulkan(); refreshInfo(); }
+  });
+  document.addEventListener('click', function (e) {
+    var b = e.target.closest ? e.target.closest('[data-act],[data-ds-target]') : null;
+    if (!b) return;
+    var tg = b.getAttribute('data-ds-target');
+    if (tg) { tabAktif = tg; return; }
+    var a = b.getAttribute('data-act');
+    if (a === 'simpan') { simpan(); render(); }
+    else if (a === 'ajukan') ajukan();
+    else if (a === 'batal') batal();
+    else if (a === 'pilihPR') pilihPR();
+    else if (a === 'hapusPR') { kumpulkan(); S.pr = S.pr.filter(function (n) { return n !== b.getAttribute('data-no'); }); render(); }
+    else if (a === 'tambahBaris') { kumpulkan(); S.dtl.push({ ref: '', jumlah: '', keterangan: '' }); render(); }
+    else if (a === 'hapusBaris') { kumpulkan(); S.dtl.splice(+b.getAttribute('data-i'), 1); render(); }
+  });
+
+  window.addEventListener('proto:changed', render);
+
+  var id = UI.param('id');
+  if (id) {
+    var doc = Proto.dok('UM', +id);
+    if (doc) S = dariDok(doc);
+    else { $('judul').textContent = 'Dokumen tidak ditemukan'; $('formUtama').innerHTML = '<div class="ds-empty-state"><div class="ds-empty-icon"><i class="bi bi-inbox"></i></div><h3>UM dengan id ' + E(id) + ' tidak ditemukan.</h3></div>'; return; }
+  }
+  render();
+})();
+</script>
+</body>
+</html>

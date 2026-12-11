@@ -1,0 +1,44 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<link rel="icon" href="data:,">
+<title>Jenis Biaya — Prototype UM & FPP</title>
+<link rel="stylesheet" href="../assets/portal-ui/portal-ui.css">
+<link rel="stylesheet" href="../assets/proto/proto.css">
+</head>
+<body data-menu="master/jenis-biaya" data-title="Jenis Biaya" data-root="../">
+<template id="page">
+  <div class="ds-page-header">
+    <div class="ds-page-title"><h1>Jenis Biaya</h1><div class="ds-page-subtitle">Jenis biaya beserta COA. Dipakai pada unit tanpa Budget Monitoring.</div></div>
+  </div>
+  <section class="ds-section">
+    <div id="isi"></div>
+  </section>
+</template>
+<script src="../assets/proto/data.js"></script>
+<script src="../assets/proto/store.js"></script>
+<script src="../assets/proto/ui.js"></script>
+<script src="../assets/proto/shell.js"></script>
+<script src="../assets/portal-ui/portal-ui.js"></script>
+<script>
+(function () {
+  'use strict';
+  UI.khususAdmin(); // master: khusus peran Admin (aksi juga ditolak store untuk non-Admin)
+  var E = UI.esc;
+
+
+  UI.masterCrud(document.getElementById('isi'), {
+    nama: 'jenisBiaya', judul: 'jenis biaya', kunci: ['kd_jenis_biaya'],
+    rows: function () { return Proto.db().master.jenisBiaya; },
+    cols: [{ label: 'Kode', key: 'kd_jenis_biaya' }, { label: 'Nama', key: 'nama' }, { label: 'COA', key: 'no_coa' }, { label: 'Status', render: function (r) { return UI.aktifBadge(r.aktif); } }],
+    fields: [
+      { key: 'kd_jenis_biaya', label: 'Kode', wajib: true }, { key: 'nama', label: 'Nama', wajib: true }, { key: 'no_coa', label: 'COA', wajib: true, ph: '6201.001' },
+      { key: 'aktif', label: 'Status', type: 'checkbox', cek: 'Aktif', default: true }
+    ]
+  });
+})();
+</script>
+</body>
+</html>

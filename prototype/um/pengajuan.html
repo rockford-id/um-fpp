@@ -1,0 +1,90 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<link rel="icon" href="data:,">
+<title>Pengajuan UM — Prototype UM & FPP</title>
+<link rel="stylesheet" href="../assets/portal-ui/portal-ui.css">
+<link rel="stylesheet" href="../assets/proto/proto.css">
+</head>
+<body data-menu="um/pengajuan" data-title="Pengajuan UM" data-root="../">
+<template id="page">
+  <div class="ds-page-header">
+    <div class="ds-page-title"><h1>Pengajuan Uang Muka</h1><div class="ds-page-subtitle">Daftar pengajuan UM. Klik baris untuk membuka detail.</div></div>
+    <div class="ds-page-actions"><div class="ds-btn-bar" id="aksiTambah"></div></div>
+  </div>
+  <section class="ds-section">
+    <div class="ds-toolbar proto-alert-gap">
+      <input class="ds-input ds-toolbar-search" id="fCari" placeholder="Cari no UM / keperluan…">
+      <select class="ds-input proto-w-md" id="fStatus" aria-label="Status"></select>
+      <select class="ds-input proto-w-sm" id="fTahun" aria-label="Tahun"></select>
+      <select class="ds-input proto-w-md" id="fMu" aria-label="Mata uang"></select>
+    </div>
+    <div id="daftar"></div>
+  </section>
+</template>
+<script src="../assets/proto/data.js"></script>
+<script src="../assets/proto/store.js"></script>
+<script src="../assets/proto/ui.js"></script>
+<script src="../assets/proto/shell.js"></script>
+<script src="../assets/portal-ui/portal-ui.js"></script>
+<script>
+(function () {
+  'use strict';
+  var JENIS = { NP: 'Non Pembelian', PB: 'Pembelian', BM: 'Budget Menyusul' };
+  var STATUS = ['N', 'A0', 'A1', 'A', 'K0', 'K', 'S', 'RT', 'X'];
+  var $ = function (id) { return document.getElementById(id); };
+
+  function opsi(val, label) { return '<option value="' + UI.esc(val) + '">' + UI.esc(label) + '</option>'; }
+
+  function isiFilter() {
+    var d = Proto.db(), thn = {}, mu = {};
+    d.um.forEach(function (u) { thn[u.tgl_pengajuan.slice(0, 4)] = 1; mu[u.kd_mata_uang] = 1; });
+    thn[Proto.today().slice(0, 4)] = 1;
+    function set(el, html) { var v = el.value; el.innerHTML = html; if (v) el.value = v; if (el.value !== v) el.value = ''; }
+    set($('fStatus'), opsi('', 'Semua status') + STATUS.map(function (k) { return opsi(k, Proto.statusLabel(k, 'UM').label); }).join(''));
+    set($('fTahun'), opsi('', 'Semua tahun') + Object.keys(thn).sort().reverse().map(function (y) { return opsi(y, y); }).join(''));
+    set($('fMu'), opsi('', 'Semua mata uang') + Object.keys(mu).sort().map(function (m) { return opsi(m, m); }).join(''));
+  }
+
+  function render() {
+    var d = Proto.db(), u = Proto.user(), pengaju = Proto.peran() === 'Pengaju';
+    $('aksiTambah').innerHTML = pengaju ? '<a class="ds-btn ds-btn-primary" href="pengajuan-form.html"><i class="bi bi-plus-lg"></i><span>Tambah</span></a>' : '';
+    isiFilter();
+    var q = $('fCari').value.trim().toLowerCase(), st = $('fStatus').value, th = $('fTahun').value, mu = $('fMu').value;
+    var rows = d.um.filter(function (x) {
+      if (pengaju && x.nik_pembuat !== u.nik && x.nik_pemohon !== u.nik) return false;
+      if (st && x.status !== st) return false;
+      if (th && x.tgl_pengajuan.slice(0, 4) !== th) return false;
+      if (mu && x.kd_mata_uang !== mu) return false;
+      if (q && (x.no_um + ' ' + x.keperluan).toLowerCase().indexOf(q) < 0) return false;
+      return true;
+    }).sort(function (a, b) { return b.tgl_pengajuan.localeCompare(a.tgl_pengajuan) || b.id - a.id; });
+    var el = $('daftar');
+    el.innerHTML = UI.tabel([
+      { label: 'No UM', render: function (r) { return '<a href="pengajuan-form.html?id=' + r.id + '">' + UI.esc(r.no_um) + '</a>'; } },
+      { label: 'Tgl', render: function (r) { return UI.tgl(r.tgl_pengajuan); } },
+      { label: 'Pemohon', render: function (r) { return UI.esc(UI.nama(r.nik_pemohon)); } },
+      { label: 'Jenis UM', render: function (r) { return UI.esc(JENIS[r.jenis_um] || r.jenis_um); } },
+      { label: 'Mata Uang', key: 'kd_mata_uang' },
+      { label: 'Jumlah', align: 'right', render: function (r) { return '<span class="proto-mono">' + UI.esc(UI.uang(r.jumlah, r.kd_mata_uang)) + '</span>'; } },
+      { label: 'Jatuh Tempo', render: function (r) { return UI.tgl(r.tgl_jatuh_tempo); } },
+      { label: 'Status', render: function (r) { return UI.badge(r.status, 'UM'); } }
+    ], rows, { empty: 'Belum ada pengajuan UM' });
+    var trs = el.querySelectorAll('tbody tr');
+    for (var i = 0; i < trs.length; i++) {
+      (function (tr, r) {
+        tr.className = 'proto-row-link';
+        tr.addEventListener('click', function (e) { if (e.target.tagName !== 'A') location.href = 'pengajuan-form.html?id=' + r.id; });
+      })(trs[i], rows[i]);
+    }
+  }
+
+  ['fCari', 'fStatus', 'fTahun', 'fMu'].forEach(function (id) { $(id).addEventListener(id === 'fCari' ? 'input' : 'change', render); });
+  window.addEventListener('proto:changed', render);
+  render();
+})();
+</script>
+</body>
+</html>

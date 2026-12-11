@@ -1,0 +1,75 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<link rel="icon" href="data:,">
+<title>Cetak Pertanggung Jawaban UM — Prototype UM & FPP</title>
+<link rel="stylesheet" href="../assets/portal-ui/portal-ui.css">
+<link rel="stylesheet" href="../assets/proto/proto.css">
+</head>
+<body data-menu="um/pj" data-title="Cetak Pertanggung Jawaban UM" data-root="../">
+<template id="page">
+  <div class="no-print" id="bar"></div>
+  <div id="lembar"></div>
+</template>
+<script src="../assets/proto/data.js"></script>
+<script src="../assets/proto/store.js"></script>
+<script src="../assets/proto/ui.js"></script>
+<script src="../assets/proto/cetak.js"></script>
+<script src="../assets/proto/shell.js"></script>
+<script src="../assets/portal-ui/portal-ui.js"></script>
+<script>
+(function () {
+  'use strict';
+  var E = UI.esc, C = Cetak;
+  var JENIS_DANA = { CX: 'Capex', UM: 'Umum', EV: 'Event' };
+  var JENIS_UM = { NP: 'Non Pembelian', PB: 'Pembelian', BM: 'Budget Menyusul' };
+
+  function fields(d, um) {
+    var mu = d.kd_mata_uang;
+    return [
+      ['No UM', E(d.no_um)], ['Tgl PJ', E(UI.tgl(d.tgl_pj))],
+      ['Tgl UM', E(um ? UI.tgl(um.tgl_pengajuan) : '-')], ['Nama', E(UI.nama(d.nik_pemohon))],
+      ['Bagian', E(C.deptNama(d.kd_departemen))], ['Mata Uang', E(mu)],
+      ['Jenis Permintaan Dana', E(JENIS_DANA[d.jenis_permintaan_dana] || '-')], ['Jenis UM', E(um ? JENIS_UM[um.jenis_um] : '-')],
+      ['Jumlah UM', E(UI.uang(um ? um.jumlah : 0, mu))], ['Status PJ', E(Proto.statusLabel(d.status, 'PJ').label)],
+      ['Keperluan', E(um ? um.keperluan : '-'), true],
+      ['Disetujui oleh', E(C.namaAtau(d.user_approve_kabag) || '-')]
+    ];
+  }
+  function rincian(d, h, gaya) {
+    var mu = d.kd_mata_uang, uang = function (v) { return E(UI.uang(v, mu)); };
+    return '<h2 class="proto-cetak-sub">Rincian pemakaian</h2>' + C.tabel([
+      { h: 'No', f: function (l, i) { return i + 1; } },
+      { h: 'Proyek', f: function (l) { return E(l.kd_proyek || '-'); } },
+      { h: 'Atas Nama', f: function (l) { return E(l.atas_nama || '-'); } },
+      { h: 'No Kwitansi', f: function (l) { return E(l.no_kwitansi || '-'); } },
+      { h: 'Tgl', f: function (l) { return E(UI.tgl(l.tgl_kwitansi)); } },
+      { h: 'DPP', r: true, f: function (l) { return uang(l.dpp); } },
+      { h: 'PPN', r: true, f: function (l) { return uang(l.ppn); } },
+      { h: 'Meterai', r: true, f: function (l) { return uang(l.meterai); } },
+      { h: 'Jumlah Akhir', r: true, f: function (l) { return uang(l.jumlah_akhir); } },
+      { h: 'Keterangan', f: function (l) { return E(l.keterangan || '-'); } }
+    ], d.dtl || [], [
+      { span: 5, label: 'Total', cells: [uang(h.total_dpp), uang(h.total_ppn), uang(h.total_meterai), uang(h.total_pemakaian), ''] },
+      { span: 8, label: 'Selisih (Jumlah UM − Total)', cells: [uang(h.selisih), ''] }
+    ], gaya);
+  }
+  function badan(d, ctx, kop, gaya, ttdBox, bawah) {
+    var um = Proto.dok('UM', d.um_pengajuan_id), h = Proto.hitungPJ(d);
+    return C.kop('Pertanggung Jawaban Uang Muka', d.kd_unit, kop) + C.ulang(ctx) + C.meta(fields(d, um)) + rincian(d, h, gaya) + C.ttd(ttdBox) + bawah(d, ctx);
+  }
+  function render_v2026_01(d, ctx) {
+    return badan(d, ctx, 'kiri', 'klasik', [['Pembuat / Pemohon', UI.nama(d.nik_pemohon)], ['Menyetujui', C.namaAtau(d.user_approve_kabag)], ['Mengetahui', C.namaAtau(d.user_approve_verifikasi)]],
+      function (x, c) { return C.foot(c); });
+  }
+  function render_v2028_01(d, ctx) {
+    return badan(d, ctx, 'tengah', 'tipis', [['Pemohon', UI.nama(d.nik_pemohon)], ['Atasan', C.namaAtau(d.user_approve_kabag)], ['Verifikator', C.namaAtau(d.user_approve_verifikasi)], ['Mengetahui', '']],
+      function (x, c) { return '<div class="proto-cetak-bawah">' + C.foot(c) + C.qr(x.no_um) + '</div>'; });
+  }
+  Cetak.mulai({ tipe: 'PJ', render: { '2026-01': render_v2026_01, '2028-01': render_v2028_01 } });
+})();
+</script>
+</body>
+</html>

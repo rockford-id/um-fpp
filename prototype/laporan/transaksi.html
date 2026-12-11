@@ -1,0 +1,52 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<link rel="icon" href="data:,">
+<title>Laporan Transaksi — Prototype UM & FPP</title>
+<link rel="stylesheet" href="../assets/portal-ui/portal-ui.css">
+<link rel="stylesheet" href="../assets/proto/proto.css">
+</head>
+<body data-menu="laporan/transaksi" data-title="Laporan Transaksi" data-root="../">
+<template id="page">
+  <div class="ds-page-header">
+    <div class="ds-page-title"><h1>Laporan Transaksi</h1><div class="ds-page-subtitle">Bukti Kasbank atas UM dan penyelesaian PJ. Subtotal per mata uang.</div></div>
+  </div>
+  <section class="ds-section">
+    <div id="isi"></div>
+  </section>
+</template>
+<script src="../assets/proto/data.js"></script>
+<script src="../assets/proto/store.js"></script>
+<script src="../assets/proto/ui.js"></script>
+<script src="../assets/proto/shell.js"></script>
+<script src="../assets/portal-ui/portal-ui.js"></script>
+<script>
+(function () {
+  'use strict';
+  var E = UI.esc;
+
+
+  UI.laporan(document.getElementById('isi'), {
+    filters: [{ key: 'dari', label: 'Tgl penyerahan dari', type: 'date' }, { key: 'sampai', label: 'Tgl penyerahan sampai', type: 'date' }],
+    // Arah kas dipisah supaya subtotal tidak mencampur uang keluar dan masuk: Keluar = UM dicairkan + PJ BK, Masuk = PJ BM.
+    sectionBy: { key: 'arah', urut: ['Keluar', 'Masuk'], label: { Keluar: 'Kas keluar (UM dicairkan, PJ BK)', Masuk: 'Kas masuk (PJ BM)' } },
+    groupBy: 'kd_mata_uang',
+    cols: [
+      { label: 'No Bukti', key: 'no_bukti' }, { label: 'Tgl Bukti', render: function (r) { return E(UI.tgl(r.tgl_bukti)); } },
+      { label: 'No UM', render: function (r) { return E(r.no_um) + (r.tipe === 'PJ' ? ' <span class="proto-muted">(PJ)</span>' : ''); } }, { label: 'Nama', key: 'nama' },
+      { label: 'Jumlah', key: 'jumlah', sum: true }, { label: 'Status', render: function (r) { return UI.badge(r.status, r.tipe); } }
+    ],
+    rows: function (f) {
+      var d = Proto.db(), out = [];
+      d.um.forEach(function (u) { out.push({ tipe: 'UM', arah: 'Keluar', no_bukti: u.no_bukti, tgl_bukti: u.tgl_bukti, tgl: u.tgl_penyerahan || u.tgl_bukti, no_um: u.no_um, nik: u.nik_pemohon, kd_mata_uang: u.kd_mata_uang, jumlah: u.jumlah, status: u.status }); });
+      d.pj.forEach(function (p) { out.push({ tipe: 'PJ', arah: p.jenis_penyelesaian === 'BM' ? 'Masuk' : 'Keluar', no_bukti: p.no_bukti, tgl_bukti: p.tgl_bukti, tgl: p.tgl_penyerahan || p.tgl_bukti, no_um: p.no_um, nik: p.nik_pemohon, kd_mata_uang: p.kd_mata_uang, jumlah: Math.abs(p.selisih), status: p.status }); });
+      return out.filter(function (r) { return r.no_bukti && UI.tglOk(r.tgl, f.dari, f.sampai); }).map(function (r) { r.nama = UI.nama(r.nik); return r; })
+        .sort(function (a, b) { return String(a.tgl_bukti) < String(b.tgl_bukti) ? -1 : 1; });
+    }
+  });
+})();
+</script>
+</body>
+</html>

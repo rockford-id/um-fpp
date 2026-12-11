@@ -1,0 +1,61 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<link rel="icon" href="data:,">
+<title>Sinkronisasi — Prototype UM & FPP</title>
+<link rel="stylesheet" href="../assets/portal-ui/portal-ui.css">
+<link rel="stylesheet" href="../assets/proto/proto.css">
+</head>
+<body data-menu="master/sinkronisasi" data-title="Sinkronisasi" data-root="../">
+<template id="page">
+  <div class="ds-page-header">
+    <div class="ds-page-title"><h1>Sinkronisasi</h1><div class="ds-page-subtitle">Outbox kiriman ke sistem eksternal (Auto Journal dan Budget Monitoring). Baris gagal dapat dicoba ulang.</div></div>
+  </div>
+  <section class="ds-section">
+    <div class="ds-toolbar proto-lap-filter">
+      <div class="proto-lap-field"><label class="ds-label" for="fStatus">Status</label>
+        <select class="ds-input" id="fStatus"><option value="">Semua status</option><option value="N">Menunggu kirim</option><option value="Y">Terkirim</option><option value="E">Gagal</option></select></div>
+    </div>
+    <div id="isi"></div>
+  </section>
+</template>
+<script src="../assets/proto/data.js"></script>
+<script src="../assets/proto/store.js"></script>
+<script src="../assets/proto/ui.js"></script>
+<script src="../assets/proto/shell.js"></script>
+<script src="../assets/portal-ui/portal-ui.js"></script>
+<script>
+(function () {
+  'use strict';
+  UI.khususAdmin(); // master: khusus peran Admin (aksi juga ditolak store untuk non-Admin)
+  var E = UI.esc;
+
+  var ST = { N: ['Menunggu kirim', 'warning'], Y: ['Terkirim', 'success'], E: ['Gagal', 'danger'] }; // kode DBML um_outbox.status N/Y/E
+  var $ = function (id) { return document.getElementById(id); };
+  function render() {
+    var f = $('fStatus').value;
+    var rows = Proto.db().outbox.filter(function (o) { return !f || o.status === f; }).sort(function (a, b) { return b.id - a.id; });
+    $('isi').innerHTML = '<div class="proto-lap-meta">' + rows.length + ' baris</div><div class="proto-scroll">' + UI.tabel([
+      { label: '#', render: function (o) { return E(o.id); } },
+      { label: 'Dokumen', render: function (o) { var n = UI.noDok(o.dokumen_tipe, o.dokumen_id); return E(o.dokumen_tipe + ' ' + (n || o.dokumen_id)); } },
+      { label: 'Tujuan', render: function (o) { return E(o.tujuan === 'AJ' ? 'aj_* (Auto Journal)' : o.tujuan === 'BM' ? 'Budget Monitoring' : o.tujuan); } },
+      { label: 'Kejadian', key: 'kejadian' },
+      { label: 'Status', render: function (o) { var s = ST[o.status] || [o.status, 'neutral']; return '<span class="ds-badge ds-badge-' + s[1] + '">' + E(s[0]) + '</span>'; } },
+      { label: 'Percobaan', align: 'right', render: function (o) { return E(o.percobaan || 0); } },
+      { label: 'Galat terakhir', render: function (o) { return o.error_terakhir ? '<span class="proto-pre">' + E(o.error_terakhir) + '</span>' : '-'; } },
+      { label: 'Dibuat', render: function (o) { return E(UI.waktu(o.created_at)); } },
+      { label: 'Aksi', render: function (o) { return o.status === 'E' ? '<button type="button" class="ds-btn ds-btn-secondary" data-ulang="' + o.id + '"><i class="bi bi-arrow-repeat"></i><span>Coba ulang</span></button>' : ''; } }
+    ], rows, { empty: 'Tidak ada kiriman untuk filter ini' }) + '</div>';
+    $('isi').querySelectorAll('[data-ulang]').forEach(function (b) {
+      b.addEventListener('click', function () { UI.hasil(Proto.ulangOutbox(+b.getAttribute('data-ulang')), 'Kiriman berhasil dikirim ulang.'); });
+    });
+  }
+  $('fStatus').addEventListener('change', render);
+  window.addEventListener('proto:changed', render);
+  render();
+})();
+</script>
+</body>
+</html>

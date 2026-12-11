@@ -1,0 +1,93 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<link rel="icon" href="data:,">
+<title>Pertanggungjawaban UM — Prototype UM & FPP</title>
+<link rel="stylesheet" href="../assets/portal-ui/portal-ui.css">
+<link rel="stylesheet" href="../assets/proto/proto.css">
+</head>
+<body data-menu="um/pj" data-title="Pertanggungjawaban UM" data-root="../">
+<template id="page">
+  <div class="ds-page-header">
+    <div class="ds-page-title"><h1>Pertanggungjawaban UM</h1><div class="ds-page-subtitle">UM yang sudah diserahkan wajib dipertanggungjawabkan sebelum jatuh tempo.</div></div>
+  </div>
+  <section class="ds-section">
+    <ul class="ds-tabs" role="tablist">
+      <li><button type="button" class="ds-tabs-link is-active" data-ds-target="#tabPerlu">Perlu PJ <span class="ds-badge ds-badge-warning" id="cntPerlu">0</span></button></li>
+      <li><button type="button" class="ds-tabs-link" data-ds-target="#tabSaya">PJ Saya <span class="ds-badge ds-badge-neutral" id="cntSaya">0</span></button></li>
+    </ul>
+    <div class="ds-tabs-content">
+      <div id="tabPerlu" class="ds-tabs-panel is-active"></div>
+      <div id="tabSaya" class="ds-tabs-panel"></div>
+    </div>
+  </section>
+</template>
+<script src="../assets/proto/data.js"></script>
+<script src="../assets/proto/store.js"></script>
+<script src="../assets/proto/ui.js"></script>
+<script src="../assets/proto/shell.js"></script>
+<script src="../assets/portal-ui/portal-ui.js"></script>
+<script>
+(function () {
+  'use strict';
+  var E = UI.esc;
+  var JENIS = { NP: 'Non Pembelian', PB: 'Pembelian', BM: 'Budget Menyusul' };
+  var PENYELESAIAN = { BM: 'Karyawan mengembalikan sisa (BM)', BK: 'Perusahaan membayar kekurangan (BK)', JMU: 'Habis terpakai, terbit JMU' };
+  var $ = function (id) { return document.getElementById(id); };
+  var tabAktif = '#tabPerlu';
+
+  function milik(x) { var u = Proto.user(); return x.nik_pembuat === u.nik || x.nik_pemohon === u.nik; }
+  function mono(s) { return '<span class="proto-mono">' + E(s) + '</span>'; }
+  function pindah(tr, href) {
+    tr.className = 'proto-row-link';
+    tr.addEventListener('click', function (e) { if (e.target.tagName !== 'A') location.href = href; });
+  }
+
+  function render() {
+    var d = Proto.db(), pengaju = Proto.peran() === 'Pengaju', t = Proto.today();
+    var perlu = Proto.umBelumPJ().filter(function (u) { return !pengaju || milik(u); }) // definisi tunggal "belum PJ" di store
+      .sort(function (a, b) { return a.tgl_jatuh_tempo.localeCompare(b.tgl_jatuh_tempo); });
+    var saya = d.pj.filter(function (p) { return !pengaju || milik(p); }).sort(function (a, b) { return b.tgl_pj.localeCompare(a.tgl_pj) || b.id - a.id; });
+    $('cntPerlu').textContent = perlu.length; $('cntSaya').textContent = saya.length;
+
+    $('tabPerlu').innerHTML = UI.tabel([
+      { label: 'No UM', render: function (u) { return '<a href="pj-form.html?um=' + u.id + '">' + E(u.no_um) + '</a>'; } },
+      { label: 'Pemohon', render: function (u) { return E(UI.nama(u.nik_pemohon)); } },
+      { label: 'Jenis UM', render: function (u) { return E(JENIS[u.jenis_um] || u.jenis_um); } },
+      { label: 'Mata Uang', key: 'kd_mata_uang' },
+      { label: 'Jumlah', align: 'right', render: function (u) { return mono(UI.uang(u.jumlah, u.kd_mata_uang)); } },
+      { label: 'Jatuh Tempo', render: function (u) {
+        return E(UI.tgl(u.tgl_jatuh_tempo)) + (u.tgl_jatuh_tempo < t ? ' <span class="ds-badge ds-badge-danger">Lewat jatuh tempo</span>' : '');
+      } },
+      { label: 'Aksi', render: function (u) { return pengaju ? '<a class="ds-btn ds-btn-primary" href="pj-form.html?um=' + u.id + '"><i class="bi bi-journal-check"></i><span>Buat PJ</span></a>' : ''; } }
+    ], perlu, { empty: 'Tidak ada UM yang perlu dipertanggungjawabkan' });
+
+    $('tabSaya').innerHTML = UI.tabel([
+      { label: 'No UM', render: function (p) { return '<a href="pj-form.html?id=' + p.id + '">' + E(p.no_um) + '</a>'; } },
+      { label: 'Tgl PJ', render: function (p) { return UI.tgl(p.tgl_pj); } },
+      { label: 'Mata Uang', key: 'kd_mata_uang' },
+      { label: 'Total Pemakaian', align: 'right', render: function (p) { return mono(UI.uang(p.total_pemakaian, p.kd_mata_uang)); } },
+      { label: 'Selisih', align: 'right', render: function (p) { return '<span class="proto-mono' + (p.selisih < 0 ? ' proto-neg' : '') + '">' + E(UI.uang(p.selisih, p.kd_mata_uang)) + '</span>'; } },
+      { label: 'Penyelesaian', render: function (p) { return E(PENYELESAIAN[Proto.hitungPJ(p).penyelesaian]); } },
+      { label: 'Status', render: function (p) { return UI.badge(p.status, 'PJ'); } }
+    ], saya, { empty: 'Belum ada Pertanggungjawaban' });
+    [['tabPerlu', perlu, function (u) { return 'pj-form.html?um=' + u.id; }], ['tabSaya', saya, function (p) { return 'pj-form.html?id=' + p.id; }]].forEach(function (g) {
+      var trs = $(g[0]).querySelectorAll('tbody tr');
+      for (var i = 0; i < trs.length; i++) pindah(trs[i], g[2](g[1][i]));
+    });
+    document.querySelectorAll('.ds-tabs-link').forEach(function (b) { b.classList.toggle('is-active', b.getAttribute('data-ds-target') === tabAktif); });
+    document.querySelectorAll('.ds-tabs-panel').forEach(function (p) { p.classList.toggle('is-active', '#' + p.id === tabAktif); });
+  }
+
+  document.addEventListener('click', function (e) {
+    var b = e.target.closest ? e.target.closest('[data-ds-target]') : null;
+    if (b) tabAktif = b.getAttribute('data-ds-target');
+  });
+  window.addEventListener('proto:changed', render);
+  render();
+})();
+</script>
+</body>
+</html>

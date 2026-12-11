@@ -1,0 +1,54 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<link rel="icon" href="data:,">
+<title>Template Cetak — Prototype UM & FPP</title>
+<link rel="stylesheet" href="../assets/portal-ui/portal-ui.css">
+<link rel="stylesheet" href="../assets/proto/proto.css">
+</head>
+<body data-menu="master/template-cetak" data-title="Template Cetak" data-root="../">
+<template id="page">
+  <div class="ds-page-header">
+    <div class="ds-page-title"><h1>Template Cetak</h1><div class="ds-page-subtitle">Versi template per dokumen. Dokumen yang sudah dicetak tetap memakai versi yang terkunci saat cetak pertama. File view tidak dapat diedit.</div></div>
+  </div>
+  <section class="ds-section">
+    <div id="isi"></div>
+  </section>
+</template>
+<script src="../assets/proto/data.js"></script>
+<script src="../assets/proto/store.js"></script>
+<script src="../assets/proto/ui.js"></script>
+<script src="../assets/proto/shell.js"></script>
+<script src="../assets/portal-ui/portal-ui.js"></script>
+<script>
+(function () {
+  'use strict';
+  UI.khususAdmin(); // master: khusus peran Admin (aksi juga ditolak store untuk non-Admin)
+  var E = UI.esc;
+
+  var NAMA = { UM_PERMINTAAN: 'Permintaan Uang Muka', UM_PJ: 'Pertanggung Jawaban UM', FPP: 'FPP', UM_JMU: 'Jurnal Memorial UM' };
+  function render() {
+    var rows = Proto.db().master.template.slice().sort(function (a, b) { return a.kode_dokumen < b.kode_dokumen ? -1 : a.kode_dokumen > b.kode_dokumen ? 1 : a.berlaku_mulai < b.berlaku_mulai ? -1 : 1; });
+    var el = document.getElementById('isi');
+    el.innerHTML = '<div class="proto-scroll">' + UI.tabel([
+      { label: 'Dokumen', render: function (r) { return E(NAMA[r.kode_dokumen] || r.kode_dokumen); } },
+      { label: 'Versi', key: 'versi' }, { label: 'View (read-only)', render: function (r) { return '<span class="proto-mono">' + E(r.view_path) + '</span>'; } },
+      { label: 'Berlaku mulai', render: function (r) { return E(UI.tgl(r.berlaku_mulai)); } },
+      { label: 'Status', render: function (r) { return r.aktif ? '<span class="ds-badge ds-badge-success">Aktif</span>' : '<span class="ds-badge ds-badge-neutral">Tidak aktif</span>'; } },
+      { label: 'Aksi', render: function (r) { return r.aktif ? '' : '<button type="button" class="ds-btn ds-btn-secondary" data-aktif="' + E(r.kode_dokumen) + '|' + E(r.versi) + '"><i class="bi bi-check2-circle"></i><span>Jadikan aktif</span></button>'; } }
+    ], rows, { empty: 'Belum ada template' }) + '</div>';
+    el.querySelectorAll('[data-aktif]').forEach(function (b) {
+      b.addEventListener('click', function () {
+        var p = b.getAttribute('data-aktif').split('|');
+        UI.hasil(Proto.setTemplateAktif(p[0], p[1]), 'Template ' + (NAMA[p[0]] || p[0]) + ' versi ' + p[1] + ' dijadikan aktif.');
+      });
+    });
+  }
+  window.addEventListener('proto:changed', render);
+  render();
+})();
+</script>
+</body>
+</html>

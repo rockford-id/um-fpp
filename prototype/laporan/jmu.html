@@ -1,0 +1,51 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<link rel="icon" href="data:,">
+<title>Laporan JMU — Prototype UM & FPP</title>
+<link rel="stylesheet" href="../assets/portal-ui/portal-ui.css">
+<link rel="stylesheet" href="../assets/proto/proto.css">
+</head>
+<body data-menu="laporan/jmu" data-title="Laporan JMU" data-root="../">
+<template id="page">
+  <div class="ds-page-header">
+    <div class="ds-page-title"><h1>Laporan JMU</h1><div class="ds-page-subtitle">Jurnal Memorial UM hasil penyelesaian PJ dengan selisih nol. Subtotal per mata uang.</div></div>
+  </div>
+  <section class="ds-section">
+    <div id="isi"></div>
+  </section>
+</template>
+<script src="../assets/proto/data.js"></script>
+<script src="../assets/proto/store.js"></script>
+<script src="../assets/proto/ui.js"></script>
+<script src="../assets/proto/shell.js"></script>
+<script src="../assets/portal-ui/portal-ui.js"></script>
+<script>
+(function () {
+  'use strict';
+  var E = UI.esc;
+
+
+  UI.laporan(document.getElementById('isi'), {
+    filters: [{ key: 'periode', label: 'Periode', type: 'month' }],
+    groupBy: 'kd_mata_uang',
+    cols: [
+      { label: 'No JMU', key: 'no_jmu' }, { label: 'Tgl JMU', render: function (r) { return E(UI.tgl(r.tgl)); } }, { label: 'Unit', key: 'kd_unit' }, { label: 'No UM', key: 'no_um' },
+      { label: 'Jumlah', key: 'jumlah', sum: true }, { label: 'Keperluan', key: 'keperluan' }
+    ],
+    rows: function (f) {
+      return Proto.db().jmu.filter(function (j) { return !f.periode || j.periode === f.periode.replace('-', ''); }).map(function (j) {
+        var u = Proto.dok('UM', j.um_pengajuan_id);
+        // jumlah JMU = kredit ke COA UM karyawan (= jumlah UM); total debet ikut memuat pasangan PPh sehingga tidak dipakai
+        var coaUmk = Proto.db().master.konfig.coa_umk || '1105.002', jml = 0;
+        j.dtl.forEach(function (l) { if (l.no_coa === coaUmk) jml += l.kredit; });
+        return { no_jmu: j.no_jmu, tgl: j.tgl_jmu, kd_unit: j.kd_unit, no_um: u ? u.no_um : '-', kd_mata_uang: j.kd_mata_uang, jumlah: jml, keperluan: u ? u.keperluan : j.keterangan };
+      });
+    }
+  });
+})();
+</script>
+</body>
+</html>

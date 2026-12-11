@@ -1,0 +1,175 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<link rel="icon" href="data:,">
+<title>Verifikasi — Prototype UM & FPP</title>
+<link rel="stylesheet" href="../assets/portal-ui/portal-ui.css">
+<link rel="stylesheet" href="../assets/proto/proto.css">
+</head>
+<body data-menu="approval/verifikasi" data-title="Verifikasi Dokumen" data-root="../">
+<template id="page">
+  <div class="ds-page-header">
+    <div class="ds-page-title"><h1>Verifikasi Dokumen</h1><div class="ds-page-subtitle">Verifikasi dokumen berstatus Menunggu Verifikasi, Return dokumen yang menunggu pajak, dan proses penyelesaian PJ setelah pajak selesai.</div></div>
+  </div>
+  <div id="salahPeran" hidden></div>
+  <div id="isi"><section class="ds-section">
+    <ul class="ds-tabs" role="tablist">
+      <li><button type="button" class="ds-tabs-link is-active" data-ds-target="#tabUM">Pengajuan UM <span class="ds-badge ds-badge-warning" id="cntUM">0</span></button></li>
+      <li><button type="button" class="ds-tabs-link" data-ds-target="#tabPJ">PJ UM <span class="ds-badge ds-badge-warning" id="cntPJ">0</span></button></li>
+      <li><button type="button" class="ds-tabs-link" data-ds-target="#tabFPP">FPP <span class="ds-badge ds-badge-warning" id="cntFPP">0</span></button></li>
+      <li><button type="button" class="ds-tabs-link" data-ds-target="#tabP0">Menunggu Pajak <span class="ds-badge ds-badge-warning" id="cntP0">0</span></button></li>
+      <li><button type="button" class="ds-tabs-link" data-ds-target="#tabPeny">Penyelesaian PJ <span class="ds-badge ds-badge-info" id="cntPeny">0</span></button></li>
+    </ul>
+    <div class="ds-tabs-content">
+      <div id="tabUM" class="ds-tabs-panel is-active"></div>
+      <div id="tabPJ" class="ds-tabs-panel"></div>
+      <div id="tabFPP" class="ds-tabs-panel"></div>
+      <div id="tabP0" class="ds-tabs-panel"></div>
+      <div id="tabPeny" class="ds-tabs-panel"></div>
+    </div>
+  </section></div>
+</template>
+<script src="../assets/proto/data.js"></script>
+<script src="../assets/proto/store.js"></script>
+<script src="../assets/proto/ui.js"></script>
+<script src="../assets/proto/shell.js"></script>
+<script src="../assets/portal-ui/portal-ui.js"></script>
+<script>
+(function () {
+  'use strict';
+  var E = UI.esc;
+  var $ = function (id) { return document.getElementById(id); };
+  var STATUS = 'A1';
+  var PENYELESAIAN = { BM: 'BM — karyawan mengembalikan sisa', BK: 'BK — perusahaan membayar kekurangan', JMU: 'JMU — habis terpakai' };
+  var filterNominal = '', cekPajak = {};
+  var TIPE = UI.DOK;
+  var tabAktif = '#tabUM';
+  var kosong = UI.kosong, noDok = UI.noDok;
+  function num(v, mu) { return '<span class="proto-num proto-mono">' + E(UI.uang(v, mu)) + '</span>'; }
+
+
+  // ---------- kartu ----------
+
+  function radioPajak(id) {
+    var ya = cekPajak[id] !== false;
+    return '<span class="proto-radio"><strong>Cek Pajak</strong>' +
+      '<label><input type="radio" name="cp_' + id + '" value="Y" data-cp="' + id + '"' + (ya ? ' checked' : '') + '> Ya</label>' +
+      '<label><input type="radio" name="cp_' + id + '" value="N" data-cp="' + id + '"' + (ya ? '' : ' checked') + '> Tidak</label></span>';
+  }
+  function barisIDR(u) { return u.jumlah * (Proto.db().master.kurs[u.kd_mata_uang] || 1); }
+  function lolosFilter(u) {
+    var n = barisIDR(u);
+    return filterNominal === '' || (filterNominal === 'a' && n <= 1000000) || (filterNominal === 'b' && n > 1000000 && n <= 2000000) || (filterNominal === 'c' && n > 2000000);
+  }
+  function filterHtml() {
+    var o = [['', 'Semua'], ['a', '≤ 1 jt'], ['b', '1 – 2 jt'], ['c', '> 2 jt']];
+    return '<div class="proto-filter"><label for="fNominal">Nominal</label><select class="ds-input proto-w-sm" id="fNominal">' +
+      o.map(function (x) { return '<option value="' + x[0] + '"' + (x[0] === filterNominal ? ' selected' : '') + '>' + E(x[1]) + '</option>'; }).join('') + '</select>' +
+      '<span class="proto-muted">Nilai dalam IDR (mata uang lain dikonversi dengan kurs referensi).</span></div>';
+  }
+  // Tombol Return dengan status yang diharapkan (P0 / P): dasar deteksi tampilan basi di store.
+  function tombolReturn(tipe, id, status) {
+    return '<button type="button" class="ds-btn ds-btn-danger" data-act="return" data-tipe="' + tipe + '" data-id="' + id + '" data-status="' + status + '"><i class="bi bi-arrow-return-left"></i><span>Return</span></button>';
+  }
+  // PJ dan FPP yang sudah diverifikasi dan menunggu Pengecekan Pajak (P0): masih dapat di-Return selama Kasbank belum membuat bukti.
+  function menungguPajakHtml(d) {
+    var rows = [];
+    d.pj.forEach(function (p) { if (p.status === 'P0') rows.push({ tipe: 'PJ', doc: p }); });
+    d.fpp.forEach(function (f) { if (f.status === 'P0') rows.push({ tipe: 'FPP', doc: f }); });
+    $('cntP0').textContent = rows.length;
+    $('tabP0').innerHTML = '<p class="proto-note">Dokumen yang menunggu Pengecekan Pajak. Return di tahap ini mengirim voucher pembalik ke Auto Journal dan menghapus hasil pajak.</p>' +
+      UI.tabel([
+        { label: 'Jenis', render: function (r) { return E(r.tipe === 'PJ' ? 'PJ UM' : 'FPP'); } },
+        { label: 'No Dokumen', render: function (r) { return '<a href="' + TIPE[r.tipe].detail + r.doc.id + '">' + E(noDok(r.tipe, r.doc.id)) + '</a>'; } },
+        { label: 'Pemohon', render: function (r) { return E(UI.nama(r.doc.nik_pemohon)); } },
+        { label: 'Mata Uang', render: function (r) { return E(r.doc.kd_mata_uang); } },
+        { label: 'Jumlah', render: function (r) { return num(r.tipe === 'PJ' ? r.doc.total_pemakaian : r.doc.jumlah_akhir, r.doc.kd_mata_uang); } },
+        { label: 'Diverifikasi', render: function (r) { return E(UI.waktu(r.doc.tgl_approve_verifikasi)); } },
+        { label: 'Aksi', render: function (r) { return tombolReturn(r.tipe, r.doc.id, 'P0'); } }
+      ], rows, { empty: 'Tidak ada dokumen yang menunggu pajak' });
+  }
+  function penyelesaianHtml(d) {
+    var rows = d.pj.filter(function (p) { return p.status === 'P'; }).sort(function (a, b) { return a.id - b.id; });
+    var t = Proto.today();
+    var selesai = d.pj.filter(function (p) { return p.tgl_penyelesaian && String(p.tgl_penyelesaian).slice(0, 10) === t; });
+    $('cntPeny').textContent = rows.length;
+    var h = '<p class="proto-note">PJ yang pajaknya sudah selesai. Jenis penyelesaian ditentukan dari selisih: kurang = BK, lebih = BM, nol = JMU. PPh tidak ikut dihitung dalam selisih.</p>' +
+      UI.tabel([
+        { label: 'No UM', render: function (p) { return '<a href="../um/pj-form.html?id=' + p.id + '">' + E(p.no_um) + '</a>'; } },
+        { label: 'Pemohon', render: function (p) { return E(UI.nama(p.nik_pemohon)); } },
+        { label: 'Mata Uang', key: 'kd_mata_uang' },
+        { label: 'Pemakaian', render: function (p) { return num(p.total_pemakaian, p.kd_mata_uang); } },
+        { label: 'Selisih', render: function (p) { return '<span class="proto-num proto-mono' + (p.selisih < 0 ? ' proto-neg' : '') + '">' + E(UI.uang(p.selisih, p.kd_mata_uang)) + '</span>'; } },
+        { label: 'Total PPh', render: function (p) { return num(p.total_pph, p.kd_mata_uang); } },
+        { label: 'Jenis penyelesaian', render: function (p) { return E(PENYELESAIAN[Proto.hitungPJ(p).penyelesaian]); } },
+        { label: 'Aksi', render: function (p) { return '<span class="proto-actions-cell">' + tombolReturn('PJ', p.id, 'P') + '<button type="button" class="ds-btn ds-btn-primary" data-act="proses" data-id="' + p.id + '"><i class="bi bi-gear"></i><span>Proses</span></button></span>'; } }
+      ], rows, { empty: 'Tidak ada PJ yang menunggu penyelesaian' });
+    h += '<div class="proto-detail"><div class="ds-section-title"><i class="bi bi-check2-all"></i> Diproses hari ini</div>' + UI.tabel([
+      { label: 'No UM', render: function (p) { return '<a href="../um/pj-form.html?id=' + p.id + '">' + E(p.no_um) + '</a>'; } },
+      { label: 'Jenis penyelesaian', render: function (p) { return E(PENYELESAIAN[p.jenis_penyelesaian] || '-'); } },
+      { label: 'Status', render: function (p) { return UI.badge(p.status, 'PJ'); } },
+      { label: 'Dokumen', render: function (p) {
+        var j = p.um_jmu_id && d.jmu.filter(function (x) { return x.id === p.um_jmu_id; })[0];
+        return j ? E(j.no_jmu) + ' <a data-cetak-jmu href="../cetak/jmu.html?id=' + j.id + '">Cetak JMU</a>' : '<span class="proto-muted">Menunggu Kasbank (' + E(p.jenis_penyelesaian) + ')</span>';
+      } }
+    ], selesai, { empty: 'Belum ada PJ diproses hari ini' }) + '</div>';
+    $('tabPeny').innerHTML = h;
+  }
+
+  function render() {
+    var d = Proto.db();
+    if (Proto.peran() !== 'Verifikator') {
+      $('isi').hidden = true; $('salahPeran').hidden = false;
+      $('salahPeran').innerHTML = '<section class="ds-section">' + kosong('Halaman ini khusus peran Verifikator. Ganti peran di header untuk melihat dokumen yang menunggu verifikasi.') + '</section>';
+      return;
+    }
+    $('isi').hidden = false; $('salahPeran').hidden = true;
+    Object.keys(TIPE).forEach(function (tipe) {
+      var T = TIPE[tipe];
+      var rows = d[T.koleksi].filter(function (x) { return x.status === STATUS; }).sort(function (a, b) { return a.id - b.id; });
+      $(T.cnt).textContent = rows.length;
+      var tampil = tipe === 'UM' ? rows.filter(lolosFilter) : rows;
+      $(T.tab).innerHTML = (tipe === 'UM' ? filterHtml() : '') + (tampil.length ? '<div class="proto-cards">' + tampil.map(function (r) { return UI.kartuDokumen(tipe, r, tipe === 'FPP' ? radioPajak(r.id) : ''); }).join('') + '</div>' : kosong('Tidak ada dokumen yang menunggu verifikasi'));
+    });
+    menungguPajakHtml(d);
+    penyelesaianHtml(d);
+    document.querySelectorAll('.ds-tabs-link').forEach(function (b) { b.classList.toggle('is-active', b.getAttribute('data-ds-target') === tabAktif); });
+    document.querySelectorAll('.ds-tabs-panel').forEach(function (p) { p.classList.toggle('is-active', '#' + p.id === tabAktif); });
+  }
+
+  // ---------- aksi ----------
+  function verifikasiApprove(tipe, id) {
+    var opts = {};
+    if (tipe === 'FPP') opts.cek_pajak = cekPajak[id] !== false;
+    var arah = tipe === 'FPP' ? (opts.cek_pajak ? 'Menunggu Pajak' : 'Kasbank (tanpa cek pajak)') : tipe === 'PJ' ? 'Menunggu Pajak' : 'Terverifikasi (Kasbank membuat BK)';
+    UI.approveDok(tipe, id, { status: STATUS, opts: opts, arah: arah, pesanOk: 'Dokumen ' + noDok(tipe, id) + ' diverifikasi.', selesai: render });
+  }
+  function proses(id) {
+    var h = Proto.hitungPJ(Proto.dok('PJ', id));
+    Portal.confirm({ title: 'Proses penyelesaian?', message: 'PJ ' + noDok('PJ', id) + ' diselesaikan sebagai ' + h.penyelesaian + (h.penyelesaian === 'JMU' ? ' (JMU diterbitkan, UM dan PJ selesai).' : '.') }).then(function (ok) {
+      if (!ok) return;
+      UI.hasil(Proto.aksi('PJ', id, 'PROSES_PENYELESAIAN', { statusDiharapkan: 'P' }), 'Penyelesaian ' + h.penyelesaian + ' diproses.');
+      render();
+    });
+  }
+  document.addEventListener('click', function (e) {
+    var b = e.target.closest ? e.target.closest('[data-act],[data-ds-target]') : null;
+    if (!b) return;
+    var tg = b.getAttribute('data-ds-target');
+    if (tg) { tabAktif = tg; return; }
+    var a = b.getAttribute('data-act'), tipe = b.getAttribute('data-tipe'), id = +b.getAttribute('data-id');
+    if (a === 'approve') verifikasiApprove(tipe, id); else if (a === 'return') UI.kembalikanDok(tipe, id, { status: b.getAttribute('data-status') || STATUS, selesai: render }); else if (a === 'proses') proses(id);
+  });
+  document.addEventListener('change', function (e) {
+    var t = e.target;
+    if (t.id === 'fNominal') { filterNominal = t.value; render(); }
+    else if (t.getAttribute && t.getAttribute('data-cp')) cekPajak[+t.getAttribute('data-cp')] = t.value === 'Y';
+  });
+  window.addEventListener('proto:changed', render);
+  render();
+})();
+</script>
+</body>
+</html>

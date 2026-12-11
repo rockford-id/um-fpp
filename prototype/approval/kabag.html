@@ -1,0 +1,81 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<link rel="icon" href="data:,">
+<title>Approval Kabag — Prototype UM & FPP</title>
+<link rel="stylesheet" href="../assets/portal-ui/portal-ui.css">
+<link rel="stylesheet" href="../assets/proto/proto.css">
+</head>
+<body data-menu="approval/kabag" data-title="Approval Kabag" data-root="../">
+<template id="page">
+  <div class="ds-page-header">
+    <div class="ds-page-title"><h1>Approval Kabag</h1><div class="ds-page-subtitle">Dokumen berstatus Menunggu Kabag yang ditujukan kepada Anda. Setiap dokumen di-Approve atau di-Return dengan alasan.</div></div>
+  </div>
+  <div id="salahPeran" hidden></div>
+  <div id="isi"><section class="ds-section">
+    <ul class="ds-tabs" role="tablist">
+      <li><button type="button" class="ds-tabs-link is-active" data-ds-target="#tabUM">Pengajuan UM <span class="ds-badge ds-badge-warning" id="cntUM">0</span></button></li>
+      <li><button type="button" class="ds-tabs-link" data-ds-target="#tabPJ">PJ UM <span class="ds-badge ds-badge-warning" id="cntPJ">0</span></button></li>
+      <li><button type="button" class="ds-tabs-link" data-ds-target="#tabFPP">FPP <span class="ds-badge ds-badge-warning" id="cntFPP">0</span></button></li>
+    </ul>
+    <div class="ds-tabs-content">
+      <div id="tabUM" class="ds-tabs-panel is-active"></div>
+      <div id="tabPJ" class="ds-tabs-panel"></div>
+      <div id="tabFPP" class="ds-tabs-panel"></div>
+    </div>
+  </section></div>
+</template>
+<script src="../assets/proto/data.js"></script>
+<script src="../assets/proto/store.js"></script>
+<script src="../assets/proto/ui.js"></script>
+<script src="../assets/proto/shell.js"></script>
+<script src="../assets/portal-ui/portal-ui.js"></script>
+<script>
+(function () {
+  'use strict';
+  var E = UI.esc;
+  var $ = function (id) { return document.getElementById(id); };
+  var STATUS = 'A0';
+  var TIPE = UI.DOK;
+  var tabAktif = '#tabUM';
+  var kosong = UI.kosong, noDok = UI.noDok;
+
+
+  // ---------- kartu ----------
+
+  function render() {
+    var d = Proto.db(), u = Proto.user();
+    if (Proto.peran() !== 'Kabag') {
+      $('isi').hidden = true; $('salahPeran').hidden = false; $('salahPeran').innerHTML = '<section class="ds-section">' + kosong('Halaman ini khusus peran Kabag. Ganti peran di header untuk melihat dokumen yang menunggu persetujuan.') + '</section>';
+      return;
+    }
+    $('isi').hidden = false; $('salahPeran').hidden = true;
+    Object.keys(TIPE).forEach(function (tipe) {
+      var T = TIPE[tipe];
+      var rows = d[T.koleksi].filter(function (x) { return x.status === STATUS && x.nik_approver === u.nik && x.nik_pembuat !== u.nik && x.nik_pemohon !== u.nik; })
+        .sort(function (a, b) { return a.id - b.id; });
+      $(T.cnt).textContent = rows.length;
+      $(T.tab).innerHTML = rows.length ? '<div class="proto-cards">' + rows.map(function (r) { return UI.kartuDokumen(tipe, r); }).join('') + '</div>' : kosong('Tidak ada dokumen yang menunggu approval Anda');
+    });
+    document.querySelectorAll('.ds-tabs-link').forEach(function (b) { b.classList.toggle('is-active', b.getAttribute('data-ds-target') === tabAktif); });
+    document.querySelectorAll('.ds-tabs-panel').forEach(function (p) { p.classList.toggle('is-active', '#' + p.id === tabAktif); });
+  }
+
+  // ---------- aksi ----------
+  document.addEventListener('click', function (e) {
+    var b = e.target.closest ? e.target.closest('[data-act],[data-ds-target]') : null;
+    if (!b) return;
+    var tg = b.getAttribute('data-ds-target');
+    if (tg) { tabAktif = tg; return; }
+    var a = b.getAttribute('data-act'), tipe = b.getAttribute('data-tipe'), id = +b.getAttribute('data-id');
+    if (a === 'approve') UI.approveDok(tipe, id, { status: STATUS, arah: 'Menunggu Verifikasi', selesai: render });
+    else if (a === 'return') UI.kembalikanDok(tipe, id, { status: STATUS, selesai: render });
+  });
+  window.addEventListener('proto:changed', render);
+  render();
+})();
+</script>
+</body>
+</html>

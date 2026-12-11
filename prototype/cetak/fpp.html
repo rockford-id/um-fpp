@@ -1,0 +1,75 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<link rel="icon" href="data:,">
+<title>Cetak Form Permohonan Pembayaran — Prototype UM & FPP</title>
+<link rel="stylesheet" href="../assets/portal-ui/portal-ui.css">
+<link rel="stylesheet" href="../assets/proto/proto.css">
+</head>
+<body data-menu="fpp/permohonan" data-title="Cetak Form Permohonan Pembayaran" data-root="../">
+<template id="page">
+  <div class="no-print" id="bar"></div>
+  <div id="lembar"></div>
+</template>
+<script src="../assets/proto/data.js"></script>
+<script src="../assets/proto/store.js"></script>
+<script src="../assets/proto/ui.js"></script>
+<script src="../assets/proto/cetak.js"></script>
+<script src="../assets/proto/shell.js"></script>
+<script src="../assets/portal-ui/portal-ui.js"></script>
+<script>
+(function () {
+  'use strict';
+  var E = UI.esc, C = Cetak;
+  var JENIS_DANA = { CX: 'Capex', UM: 'Umum', EV: 'Event' };
+
+  function fields(d) {
+    var mu = d.kd_mata_uang;
+    return [
+      ['Nomor', E(d.no_fpp)], ['Tgl', E(UI.tgl(d.tgl_fpp))],
+      ['Diminta oleh', E(UI.nama(d.nik_pemohon))], ['Bagian', E(C.deptNama(d.kd_departemen))],
+      ['Beban Departemen', E(C.deptNama(d.kd_departemen))], ['Mata Uang', E(mu)],
+      ['Jenis Permintaan Dana', E(JENIS_DANA[d.jenis_permintaan_dana] || '-')], ['Natura', E(d.natura ? 'Ya' : 'Tidak')],
+      ['DPP', E(UI.uang(d.total_dpp, mu))], ['PPN', E(UI.uang(d.total_ppn, mu))],
+      ['Lain-lain', E(UI.uang(d.total_meterai, mu))], ['Jumlah Akhir', E(UI.uang(d.jumlah_akhir, mu))],
+      ['Terbilang', E(Proto.terbilang(d.jumlah_akhir, mu)), true], ['Keterangan', E(d.keterangan), true],
+      ['Status', E(Proto.statusLabel(d.status, 'FPP').label)], ['Disetujui oleh', E(C.namaAtau(d.user_approve_kabag) || '-')]
+    ];
+  }
+  function rincian(d, gaya) {
+    var mu = d.kd_mata_uang, uang = function (v) { return E(UI.uang(v, mu)); };
+    var jb = Proto.db().master.jenisBiaya;
+    return '<h2 class="proto-cetak-sub">Rincian pembayaran</h2>' + C.tabel([
+      { h: 'No', f: function (l, i) { return i + 1; } },
+      { h: 'Item / Jenis biaya', f: function (l) {
+        var j = l.kd_jenis_biaya && jb.filter(function (x) { return x.kd_jenis_biaya === l.kd_jenis_biaya; })[0];
+        return E(l.nm_item_budget || (j && j.nama) || '-');
+      } },
+      { h: 'Atas Nama', f: function (l) { return E(l.atas_nama || '-'); } },
+      { h: 'No Faktur', f: function (l) { return E(l.no_faktur || '-'); } },
+      { h: 'Tgl Faktur', f: function (l) { return E(UI.tgl(l.tgl_faktur)); } },
+      { h: 'DPP', r: true, f: function (l) { return uang(l.dpp); } },
+      { h: 'PPN', r: true, f: function (l) { return uang(l.ppn); } },
+      { h: 'Lain-lain', r: true, f: function (l) { return uang(l.meterai); } },
+      { h: 'Jumlah Akhir', r: true, f: function (l) { return uang(l.jumlah_akhir); } },
+      { h: 'Keterangan', f: function (l) { return E(l.keterangan || '-'); } }
+    ], d.dtl || [], [
+      { span: 5, label: 'Total', cells: [uang(d.total_dpp), uang(d.total_ppn), uang(d.total_meterai), uang(d.jumlah_akhir), ''] }
+    ], gaya);
+  }
+  function render_v2026_01(d, ctx) {
+    return C.kop('Form Permohonan Pembayaran', d.kd_unit, 'kiri') + C.ulang(ctx) + C.meta(fields(d)) + rincian(d, 'klasik') +
+      C.ttd([['Pembuat / Pemohon', UI.nama(d.nik_pemohon)], ['Menyetujui', C.namaAtau(d.user_approve_kabag)], ['Mengetahui', C.namaAtau(d.user_approve_verifikasi)]]) + C.foot(ctx);
+  }
+  function render_v2028_01(d, ctx) {
+    return C.kop('Form Permohonan Pembayaran', d.kd_unit, 'tengah') + C.ulang(ctx) + C.meta(fields(d)) + rincian(d, 'tipis') +
+      C.ttd([['Pemohon', UI.nama(d.nik_pemohon)], ['Atasan', C.namaAtau(d.user_approve_kabag)], ['Verifikator', C.namaAtau(d.user_approve_verifikasi)], ['Mengetahui', '']]) +
+      '<div class="proto-cetak-bawah">' + C.foot(ctx) + C.qr(d.no_fpp) + '</div>';
+  }
+  Cetak.mulai({ tipe: 'FPP', render: { '2026-01': render_v2026_01, '2028-01': render_v2028_01 } });
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,171 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<link rel="icon" href="data:,">
+<title>Simulasi Sistem Eksternal — Prototype UM & FPP</title>
+<link rel="stylesheet" href="../assets/portal-ui/portal-ui.css">
+<link rel="stylesheet" href="../assets/proto/proto.css">
+</head>
+<body data-menu="simulasi/eksternal" data-title="Sistem Eksternal" data-root="../">
+<template id="page">
+  <div class="ds-page-header">
+    <div class="ds-page-title"><h1>Simulasi Sistem Eksternal</h1><div class="ds-page-subtitle">Meniru Pengecekan Pajak dan Kasbank. Hanya untuk prototype; di sistem nyata status dibaca balik dari Auto Journal.</div></div>
+  </div>
+  <section class="ds-section">
+    <div class="ds-section-title"><i class="bi bi-hourglass-split"></i> Dokumen menunggu pihak luar</div>
+    <div id="menunggu"></div>
+  </section>
+  <section class="ds-section">
+    <div class="ds-section-title"><i class="bi bi-send"></i> Outbox <span class="ds-section-meta" id="outboxMeta"></span></div>
+    <div id="outbox"></div>
+  </section>
+</template>
+<script src="../assets/proto/data.js"></script>
+<script src="../assets/proto/store.js"></script>
+<script src="../assets/proto/ui.js"></script>
+<script src="../assets/proto/shell.js"></script>
+<script src="../assets/portal-ui/portal-ui.js"></script>
+<script>
+(function () {
+  'use strict';
+  var E = UI.esc;
+  var $ = function (id) { return document.getElementById(id); };
+  var KOLEKSI = { UM: 'um', PJ: 'pj', FPP: 'fpp' };
+  var DEFAULT_COA_PPH = '2102.003', TARIF_PPH = 0.02; // format COA sama dengan master (Utang PPh Pasal 23)
+  var OUTBOX_STATUS = { N: ['Menunggu kirim', 'warning'], Y: ['Terkirim', 'success'], E: ['Gagal', 'danger'] };
+
+  function noDok(tipe, x) { return tipe === 'FPP' ? x.no_fpp : x.no_um; }
+  function jumlahDok(tipe, x) { return tipe === 'UM' ? x.jumlah : tipe === 'PJ' ? x.total_pemakaian : x.jumlah_akhir; }
+  function btn(act, tipe, x, ikon, label, kelas) {
+    return '<button type="button" class="ds-btn ' + (kelas || 'ds-btn-secondary') + '" data-act="' + act + '" data-tipe="' + tipe + '" data-id="' + x.id + '" data-status="' + E(x.status) + '"><i class="bi ' + ikon + '"></i><span>' + E(label) + '</span></button>';
+  }
+
+  // Aksi yang relevan per dokumen; kosong = tidak menunggu pihak luar.
+  function aksiDok(tipe, x) {
+    var a = [], s = x.status;
+    if ((tipe === 'PJ' || tipe === 'FPP') && s === 'P0') a.push(btn('pajak', tipe, x, 'bi-percent', 'Pajak', 'ds-btn-primary'));
+    if (tipe === 'UM' && s === 'A') a.push(btn('bk', tipe, x, 'bi-receipt', 'Kasbank: BK dibuat', 'ds-btn-primary'));
+    if (s === 'K0') {
+      if (!x.no_bukti) a.push(btn('bk', tipe, x, 'bi-receipt', 'Kasbank: BK/BM dibuat', 'ds-btn-primary'));
+      a.push(btn('serah', tipe, x, 'bi-cash-coin', 'Dana diserahkan', x.no_bukti ? 'ds-btn-primary' : 'ds-btn-secondary'));
+      if (x.no_bukti) a.push(btn('void', tipe, x, 'bi-x-octagon', 'Void bukti', 'ds-btn-danger'));
+    }
+    var perluPosting = !x.tgl_posting_gl && ((tipe === 'UM' && (s === 'K0' || s === 'K')) || (tipe !== 'UM' && (s === 'K0' || (s === 'S' && (x.tgl_penyerahan || x.um_jmu_id)))));
+    if (perluPosting) a.push(btn('posting', tipe, x, 'bi-journal-check', 'Posting GL'));
+    return a;
+  }
+  function menunggu(d) {
+    var r = [];
+    Object.keys(KOLEKSI).forEach(function (tipe) {
+      d[KOLEKSI[tipe]].forEach(function (x) { var a = aksiDok(tipe, x); if (a.length) r.push({ tipe: tipe, doc: x, aksi: a }); });
+    });
+    return r;
+  }
+
+  function render() {
+    var d = Proto.db(), rows = menunggu(d);
+    $('menunggu').innerHTML = UI.tabel([
+      { label: 'Jenis', render: function (r) { return E(r.tipe === 'PJ' ? 'PJ UM' : r.tipe); } },
+      { label: 'No Dokumen', render: function (r) {
+        var u = r.tipe === 'UM' ? '../um/pengajuan-form.html?id=' : r.tipe === 'PJ' ? '../um/pj-form.html?id=' : '../fpp/permohonan-form.html?id=';
+        return '<a href="' + u + r.doc.id + '">' + E(noDok(r.tipe, r.doc)) + '</a>';
+      } },
+      { label: 'Pemohon', render: function (r) { return E(UI.nama(r.doc.nik_pemohon)); } },
+      { label: 'Mata Uang', render: function (r) { return E(r.doc.kd_mata_uang); } },
+      { label: 'Jumlah', render: function (r) { return '<span class="proto-num proto-mono">' + E(UI.uang(jumlahDok(r.tipe, r.doc), r.doc.kd_mata_uang)) + '</span>'; } },
+      { label: 'Status', render: function (r) { return UI.badge(r.doc.status, r.tipe); } },
+      { label: 'No Bukti', render: function (r) { return E(r.doc.no_bukti || '-'); } },
+      { label: 'Aksi', render: function (r) { return '<span class="proto-actions-cell">' + r.aksi.join('') + '</span>'; } }
+    ], rows, { empty: 'Tidak ada dokumen yang menunggu pihak luar' });
+
+    var ob = d.outbox.slice().sort(function (a, b) { return b.id - a.id; });
+    $('outboxMeta').textContent = ob.length + ' kiriman';
+    $('outbox').innerHTML = UI.tabel([
+      { label: '#', render: function (o) { return E(o.id); } },
+      { label: 'Dokumen', render: function (o) { var x = Proto.dok(o.dokumen_tipe, o.dokumen_id); return E(o.dokumen_tipe) + ' ' + E(x ? noDok(o.dokumen_tipe, x) : o.dokumen_id); } },
+      { label: 'Tujuan', render: function (o) { return E(o.tujuan === 'AJ' ? 'aj_* (Auto Journal)' : o.tujuan === 'BM' ? 'Budget Monitoring' : o.tujuan); } },
+      { label: 'Kejadian', render: function (o) { return E(o.kejadian); } },
+      { label: 'Status', render: function (o) { var s = OUTBOX_STATUS[o.status] || [o.status, 'neutral']; return '<span class="ds-badge ds-badge-' + s[1] + '">' + E(s[0]) + '</span>'; } },
+      { label: 'Dibuat', render: function (o) { return E(UI.waktu(o.created_at)); } }
+    ], ob, { empty: 'Outbox masih kosong' });
+  }
+
+  // ---------- aksi ----------
+  function jalankan(tipe, id, nama, opts, pesan) {
+    UI.hasil(Proto.aksi(tipe, id, nama, opts), pesan);
+    render();
+  }
+  function rapi(n, mu) { return mu === 'IDR' ? Math.round(n) : Math.round(n * 100) / 100; }
+
+  // COA PPh hanya untuk PJ (dipakai jurnal JMU); baris FPP tidak memiliki coa_pph.
+  function modalPajak(tipe, id, st) {
+    var x = Proto.dok(tipe, id), mu = x.kd_mata_uang, pakaiCoa = tipe === 'PJ';
+    var baris = x.dtl.map(function (l, i) {
+      var key = l.id !== undefined ? l.id : l.urutan;
+      var pph = i === 0 ? rapi(l.dpp * TARIF_PPH, mu) : 0;
+      return '<tr data-baris="' + E(key) + '"><td>' + (i + 1) + '</td><td>' + E(l.keterangan || l.nm_item_budget || l.no_coa || '-') + '</td>' +
+        '<td><span class="proto-num proto-mono">' + E(UI.uang(l.dpp, mu)) + '</span></td>' +
+        '<td><input type="number" class="ds-input proto-pph-input pph-in" min="0" step="' + (mu === 'IDR' ? '1' : '0.01') + '" value="' + pph + '" aria-label="PPh baris ' + (i + 1) + '"></td>' +
+        (pakaiCoa ? '<td><input class="ds-input proto-coa-input coa-in" value="' + DEFAULT_COA_PPH + '" aria-label="COA PPh baris ' + (i + 1) + '"></td>' : '') + '</tr>';
+    }).join('');
+    var m = Portal.modal({
+      title: 'Hasil Pengecekan Pajak — ' + noDok(tipe, x), size: 'lg',
+      html: '<p class="proto-note">PPh default 2% DPP untuk baris pertama. PPh tidak mengubah selisih UM.</p>' +
+        '<table class="ds-table ds-table-sm ds-table-striped"><thead><tr><th>#</th><th>Uraian</th><th>DPP</th><th>PPh</th>' + (pakaiCoa ? '<th>COA PPh</th>' : '') + '</tr></thead><tbody>' + baris + '</tbody></table>',
+      footer: '<button type="button" class="ds-btn ds-btn-secondary" data-ds-modal-action="close">Batal</button><button type="button" class="ds-btn ds-btn-primary" data-pajak-ok><i class="bi bi-check2"></i><span>Pengecekan selesai</span></button>'
+    });
+    m.element.querySelector('[data-pajak-ok]').addEventListener('click', function () {
+      var list = [].map.call(m.element.querySelectorAll('tr[data-baris]'), function (tr) {
+        var k = tr.getAttribute('data-baris');
+        var o = { id: +k, pph: Number(tr.querySelector('.pph-in').value || 0) };
+        if (pakaiCoa) o.coa_pph = tr.querySelector('.coa-in').value.trim();
+        return o;
+      });
+      var tanpaCoa = pakaiCoa ? list.filter(function (l) { return l.pph > 0 && !l.coa_pph; }).length : 0;
+      if (tanpaCoa) { Portal.notify.error('COA PPh wajib diisi', { message: 'Baris dengan PPh lebih dari 0 harus memiliki COA PPh.' }); return; }
+      m.close();
+      jalankan(tipe, id, 'SIM_PAJAK', { pph_per_baris: list, statusDiharapkan: st }, 'Pengecekan pajak ' + noDok(tipe, x) + ' selesai.');
+    });
+  }
+  function modalSerah(tipe, id, st) {
+    var x = Proto.dok(tipe, id);
+    var m = Portal.modal({
+      title: 'Dana diserahkan — ' + noDok(tipe, x), size: 'md',
+      // no bukti diisi dari bukti Kasbank dokumen ini; bila belum ada (PJ/FPP), Kasbank membuat nomor baru saat penyerahan.
+      html: '<label class="ds-label" for="inBukti">No bukti' + (x.no_bukti ? ' <span class="ds-required">*</span>' : '') + '</label><input class="ds-input" id="inBukti" value="' + E(x.no_bukti || '') + '"' +
+        (x.no_bukti ? '' : ' placeholder="Kosongkan: nomor dibuat otomatis"') + '>',
+      footer: '<button type="button" class="ds-btn ds-btn-secondary" data-ds-modal-action="close">Batal</button><button type="button" class="ds-btn ds-btn-primary" data-serah-ok><i class="bi bi-cash-coin"></i><span>Serahkan</span></button>'
+    });
+    m.element.querySelector('[data-serah-ok]').addEventListener('click', function () {
+      var no = m.element.querySelector('#inBukti').value.trim();
+      if (!no && x.no_bukti) { Portal.notify.error('No bukti wajib diisi', { message: 'Isi nomor bukti penyerahan dana.' }); return; }
+      m.close();
+      var o = { statusDiharapkan: st }; if (no) o.no_bukti = no;
+      jalankan(tipe, id, 'SIM_SERAH', o, 'Dana ' + noDok(tipe, x) + ' diserahkan.');
+    });
+  }
+
+  document.addEventListener('click', function (e) {
+    var b = e.target.closest ? e.target.closest('[data-act]') : null;
+    if (!b) return;
+    var a = b.getAttribute('data-act'), tipe = b.getAttribute('data-tipe'), id = +b.getAttribute('data-id');
+    var x = Proto.dok(tipe, id); if (!x) return;
+    var st = b.getAttribute('data-status'); // status saat tombol dirender: dasar deteksi tab/tampilan basi
+    if (a === 'pajak') modalPajak(tipe, id, st);
+    else if (a === 'serah') modalSerah(tipe, id, st);
+    else if (a === 'bk') jalankan(tipe, id, 'SIM_BK', { statusDiharapkan: st }, 'Bukti Kasbank untuk ' + noDok(tipe, x) + ' dibuat.');
+    else if (a === 'posting') jalankan(tipe, id, 'SIM_POSTING', { statusDiharapkan: st }, 'Posting GL ' + noDok(tipe, x) + ' dicatat.');
+    else if (a === 'void') {
+      Portal.confirm({ title: 'Void bukti?', message: 'Bukti ' + x.no_bukti + ' untuk ' + noDok(tipe, x) + ' akan di-void. ' + (tipe === 'UM' ? 'UM kembali ke Terverifikasi menunggu BK baru.' : 'Dokumen tetap Menunggu Kasbank sampai bukti baru dibuat.'), variant: 'danger' }).then(function (ok) {
+        if (ok) jalankan(tipe, id, 'SIM_VOID', { statusDiharapkan: st }, 'Bukti di-void.');
+      });
+    }
+  });
+  window.addEventListener('proto:changed', render);
+  render();
+})();
+</script>
+</body>
+</html>

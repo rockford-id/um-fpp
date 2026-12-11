@@ -1,0 +1,49 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<link rel="icon" href="data:,">
+<title>Limit Outstanding — Prototype UM & FPP</title>
+<link rel="stylesheet" href="../assets/portal-ui/portal-ui.css">
+<link rel="stylesheet" href="../assets/proto/proto.css">
+</head>
+<body data-menu="master/limit-outstanding" data-title="Limit Outstanding" data-root="../">
+<template id="page">
+  <div class="ds-page-header">
+    <div class="ds-page-title"><h1>Limit Outstanding</h1><div class="ds-page-subtitle">Batas UM outstanding per pemohon, per mata uang. Perubahan langsung berlaku pada pengajuan UM berikutnya.</div></div>
+  </div>
+  <section class="ds-section">
+    <div id="isi"></div>
+  </section>
+</template>
+<script src="../assets/proto/data.js"></script>
+<script src="../assets/proto/store.js"></script>
+<script src="../assets/proto/ui.js"></script>
+<script src="../assets/proto/shell.js"></script>
+<script src="../assets/portal-ui/portal-ui.js"></script>
+<script>
+(function () {
+  'use strict';
+  UI.khususAdmin(); // master: khusus peran Admin (aksi juga ditolak store untuk non-Admin)
+  var E = UI.esc;
+
+
+  UI.masterCrud(document.getElementById('isi'), {
+    nama: 'limit', judul: 'limit outstanding', kunci: ['kd_unit', 'kd_departemen', 'kd_mata_uang'],
+    rows: function () { return Proto.db().master.limit; },
+    cols: [
+      { label: 'Unit', key: 'kd_unit' }, { label: 'Departemen', render: function (r) { return r.kd_departemen ? E(UI.deptNama(r.kd_departemen)) : '<span class="proto-muted">Semua departemen</span>'; } },
+      { label: 'Mata Uang', key: 'kd_mata_uang' }, { label: 'Maks. jumlah UM', align: 'right', render: function (r) { return E(r.maks_qty) + ' UM'; } },
+      { label: 'Maks. nominal', align: 'right', render: function (r) { return '<span class="proto-mono">' + E(UI.uang(r.maks_jumlah, r.kd_mata_uang)) + '</span>'; } }
+    ],
+    fields: [
+      { key: 'kd_unit', label: 'Unit', type: 'select', options: UI.opsi.unit(), wajib: true }, { key: 'kd_departemen', label: 'Departemen', type: 'select', options: UI.opsi.dept('Semua departemen') },
+      { key: 'kd_mata_uang', label: 'Mata uang', type: 'select', options: function () { return Object.keys(Proto.db().master.kurs).map(function (k) { return { v: k, l: k }; }); }, wajib: true },
+      { key: 'maks_qty', label: 'Maks. jumlah UM', type: 'number', wajib: true }, { key: 'maks_jumlah', label: 'Maks. nominal', type: 'number', wajib: true, ph: 'IDR bulat; lainnya 2 desimal' }
+    ]
+  });
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,48 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<link rel="icon" href="data:,">
+<title>Hak Approve — Prototype UM & FPP</title>
+<link rel="stylesheet" href="../assets/portal-ui/portal-ui.css">
+<link rel="stylesheet" href="../assets/proto/proto.css">
+</head>
+<body data-menu="master/hak-approve" data-title="Hak Approve" data-root="../">
+<template id="page">
+  <div class="ds-page-header">
+    <div class="ds-page-title"><h1>Hak Approve</h1><div class="ds-page-subtitle">Approver Kabag per unit, lokasi, dan departemen.</div></div>
+  </div>
+  <section class="ds-section">
+    <div id="isi"></div>
+  </section>
+</template>
+<script src="../assets/proto/data.js"></script>
+<script src="../assets/proto/store.js"></script>
+<script src="../assets/proto/ui.js"></script>
+<script src="../assets/proto/shell.js"></script>
+<script src="../assets/portal-ui/portal-ui.js"></script>
+<script>
+(function () {
+  'use strict';
+  UI.khususAdmin(); // master: khusus peran Admin (aksi juga ditolak store untuk non-Admin)
+  var E = UI.esc;
+
+
+  UI.masterCrud(document.getElementById('isi'), {
+    nama: 'hakApprove', judul: 'hak approve', kunci: ['kd_unit', 'kd_lokasi', 'kd_departemen'],
+    rows: function () { return Proto.db().master.hakApprove; },
+    cols: [
+      { label: 'Unit', key: 'kd_unit' }, { label: 'Lokasi', key: 'kd_lokasi' }, { label: 'Departemen', render: function (r) { return E(UI.deptNama(r.kd_departemen)); } },
+      { label: 'Approver', render: function (r) { return E(r.nik_approver + ' - ' + UI.nama(r.nik_approver)); } }, { label: 'Status', render: function (r) { return UI.aktifBadge(r.aktif); } }
+    ],
+    fields: [
+      { key: 'kd_unit', label: 'Unit', type: 'select', options: UI.opsi.unit(), wajib: true }, { key: 'kd_lokasi', label: 'Lokasi', type: 'select', options: UI.opsi.lokasi(), wajib: true },
+      { key: 'kd_departemen', label: 'Departemen', type: 'select', options: UI.opsi.dept(), wajib: true },
+      { key: 'nik_approver', label: 'Approver', type: 'select', options: UI.opsi.kar(), wajib: true }, { key: 'aktif', label: 'Status', type: 'checkbox', cek: 'Aktif', default: true }
+    ]
+  });
+})();
+</script>
+</body>
+</html>
