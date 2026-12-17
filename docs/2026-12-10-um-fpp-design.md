@@ -497,6 +497,9 @@ Dihapus dari sistem lama:
 13. Jenis FPP: Budget dan Budget Menyusul.
 14. UM, PJ, dan FPP berjenis Event menarik budget event dari `bm_allocation`, `bm_budget_allocation`, `bm_allocation_unit`.
 
+**Diputuskan pemilik (2026-12-18):**
+15. PJ disimpan terpisah dari pengajuan: `um_pertanggungjawaban` (header) dan `um_pertanggungjawaban_dtl` (rincian). Di portal v1 header PJ berupa kolom `*_pengembalian` di `um_trx_um` dan rinciannya di `um_dtl_um`. Alasan: status, approver, bukti BK/BM PJ berbeda dari pencairan UM, dan PJ yang dibatalkan tetap tersimpan (maks. 1 PJ aktif per UM).
+
 **Keputusan saya untuk poin 13–14 (bisa dikoreksi):**
 - Budget Menyusul FPP dilengkapi oleh pemilik dokumen (bukan Finance) kapan saja setelah diajukan sampai selesai; sekali dilengkapi tidak bisa diubah di prototype.
 - Periode alokasi dicek terhadap tanggal dokumen; `kd_unit_hrms` dicocokkan dengan unit dokumen.
