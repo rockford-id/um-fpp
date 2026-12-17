@@ -183,7 +183,6 @@
         (prs.length ? UI.tabel([
           { label: 'No PR/SPK', key: 'no_pr' },
           { label: 'Tgl PR', render: function (p) { return UI.tgl(p.tgl_pr); } },
-          { label: 'Vendor', key: 'nm_vendor' },
           { label: 'Jumlah', align: 'right', render: function (p) { return '<span class="proto-mono">' + E(UI.uang(p.jumlah, 'IDR')) + '</span>'; } },
           { label: '', render: function (p) { return ed ? '<button type="button" class="ds-btn ds-btn-ghost" data-act="hapusPR" data-no="' + E(p.no_pr) + '" aria-label="Hapus PR"><i class="bi bi-x-lg"></i></button>' : ''; } }
         ], prs) : '<div class="proto-muted">Belum ada PR/SPK dipilih.</div>');
@@ -312,11 +311,11 @@
     var d = Proto.db();
     var baris = d.master.pr.map(function (p) {
       return '<tr><td><input type="checkbox" class="pr-cek" value="' + E(p.no_pr) + '"' + (S.pr.indexOf(p.no_pr) >= 0 ? ' checked' : '') + ' aria-label="Pilih ' + E(p.no_pr) + '"></td>' +
-        '<td>' + E(p.no_pr) + '</td><td>' + E(UI.tgl(p.tgl_pr)) + '</td><td>' + E(p.nm_vendor) + '</td><td class="proto-right proto-mono">' + E(UI.uang(p.jumlah, 'IDR')) + '</td></tr>';
+        '<td>' + E(p.no_pr) + '</td><td>' + E(UI.tgl(p.tgl_pr)) + '</td><td class="proto-right proto-mono">' + E(UI.uang(p.jumlah, 'IDR')) + '</td></tr>';
     }).join('');
     var m = Portal.modal({
       title: 'Pilih PR/SPK (SIPP)', size: 'lg',
-      html: '<table class="ds-table ds-table-sm ds-table-striped"><thead><tr><th class="proto-col-idx"></th><th>No PR/SPK</th><th>Tgl PR</th><th>Vendor</th><th class="proto-right">Jumlah</th></tr></thead><tbody>' + baris + '</tbody></table>',
+      html: '<table class="ds-table ds-table-sm ds-table-striped"><thead><tr><th class="proto-col-idx"></th><th>No PR/SPK</th><th>Tgl PR</th><th class="proto-right">Jumlah</th></tr></thead><tbody>' + baris + '</tbody></table>',
       footer: '<button type="button" class="ds-btn ds-btn-secondary" data-ds-modal-action="close">Batal</button><button type="button" class="ds-btn ds-btn-primary" data-pr-ok>Pilih</button>'
     });
     m.element.querySelector('[data-pr-ok]').addEventListener('click', function () {

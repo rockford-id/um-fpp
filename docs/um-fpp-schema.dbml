@@ -98,7 +98,6 @@ Table um_pengajuan_pr {
   sumber varchar(5) [not null, note: 'SIPP / SPK']
   no_pr varchar(50) [not null, note: 'No PR / No SPK dari SIPP']
   tgl_pr date
-  nm_vendor varchar(150)
   jumlah numeric(18,2) [not null]
   data_pr jsonb [note: 'salinan baris PR (barang, qty, harga, item budget, COA) saat dipilih — dipakai menarik baris PJ']
 

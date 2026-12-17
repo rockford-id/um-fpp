@@ -101,7 +101,7 @@
       (um.pr || []).forEach(function (p) {
         (p.data_pr || []).forEach(function (b) {
           var l = barisKosong();
-          l.ref = s.fg === 'Y' && b.no_budget_plan ? 'P:' + b.no_budget_plan : ''; l.coa = b.no_coa || ''; l.prid = p.id || null; l.atas = p.nm_vendor || ''; l.dpp = String(b.jumlah); l.ket = b.barang || '';
+          l.ref = s.fg === 'Y' && b.no_budget_plan ? 'P:' + b.no_budget_plan : ''; l.coa = b.no_coa || ''; l.prid = p.id || null; l.atas = ''; l.dpp = String(b.jumlah); l.ket = b.barang || '';
           s.dtl.push(l);
         });
       });

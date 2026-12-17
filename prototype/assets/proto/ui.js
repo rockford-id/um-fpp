@@ -231,7 +231,6 @@
       if (doc.jenis_um === 'PB' && doc.pr && doc.pr.length) {
         return '<div class="ds-section-title"><i class="bi bi-cart"></i> PR/SPK SIPP</div>' + tabel([
           { label: 'No PR/SPK', key: 'no_pr' },
-          { label: 'Vendor', key: 'nm_vendor' },
           { label: 'Jumlah', render: function (p) { return numDok(p.jumlah, 'IDR'); } }
         ], doc.pr);
       }

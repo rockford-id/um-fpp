@@ -50,7 +50,7 @@
     var mu = d.kd_mata_uang, h;
     if (d.jenis_um === 'PB' && d.pr && d.pr.length) {
       h = '<h2 class="proto-cetak-sub">Rincian PR / SPK</h2>' + C.tabel([
-        { h: 'No PR/SPK', f: function (p) { return E(p.no_pr); } }, { h: 'Vendor', f: function (p) { return E(p.nm_vendor); } },
+        { h: 'No PR/SPK', f: function (p) { return E(p.no_pr); } },
         { h: 'Jumlah', r: true, f: function (p) { return E(UI.uang(p.jumlah, mu)); } }
       ], d.pr, [], gaya);
     } else if (d.jenis_um === 'BM') {

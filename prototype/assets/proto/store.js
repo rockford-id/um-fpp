@@ -336,7 +336,7 @@
     m.pr = m.jenis_um === 'PB' ? pr.filter(function (p) { return p && p.no_pr; }).map(function (p) {
       var s = d.master.pr.filter(function (x) { return x.no_pr === p.no_pr; })[0] || {};
       var lama = ada && (ada.pr || []).filter(function (x) { return x.no_pr === p.no_pr; })[0];
-      return { id: lama && lama.id ? lama.id : null, sumber: s.sumber || p.sumber || 'SIPP', no_pr: p.no_pr, tgl_pr: s.tgl_pr || p.tgl_pr || null, nm_vendor: s.nm_vendor || p.nm_vendor || null,
+      return { id: lama && lama.id ? lama.id : null, sumber: s.sumber || p.sumber || 'SIPP', no_pr: p.no_pr, tgl_pr: s.tgl_pr || p.tgl_pr || null,
         jumlah: s.jumlah !== undefined ? s.jumlah : p.jumlah || 0, data_pr: s.baris ? clone(s.baris) : (p.data_pr || null) };
     }) : [];
 
@@ -495,7 +495,7 @@
   function defaultBarisPJ(um) {
     var r = [];
     if (um.jenis_um === 'PB') (um.pr || []).forEach(function (p) {
-      (p.data_pr || []).forEach(function (b) { r.push({ um_pengajuan_pr_id: p.id || null, no_budget_plan: b.no_budget_plan, no_coa: b.no_coa, keterangan: b.barang, atas_nama: p.nm_vendor, dpp: b.jumlah, ppn: 0, meterai: 0 }); });
+      (p.data_pr || []).forEach(function (b) { r.push({ um_pengajuan_pr_id: p.id || null, no_budget_plan: b.no_budget_plan, no_coa: b.no_coa, keterangan: b.barang, atas_nama: null, dpp: b.jumlah, ppn: 0, meterai: 0 }); });
     });
     else if (um.jenis_um === 'NP') (um.dtl || []).forEach(function (l) {
       r.push({ no_budget_plan: l.no_budget_plan, budget_allocation_id: l.budget_allocation_id, no_coa: l.no_coa, keterangan: l.keterangan, dpp: l.jumlah, ppn: 0, meterai: 0 });

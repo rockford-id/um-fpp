@@ -122,7 +122,7 @@ test('UM Pembelian wajib PR dan tidak menulis usage', () => {
   const s = ajukan({ ...base, pr: [{ sumber: 'SIPP', no_pr: 'PR/SPCK/2026/12/0003' }] });
   assert.equal(s.ok, true, s.error);
   assert.equal(P.db().usage.filter((u) => u.doc_no === s.no_um).length, 0);
-  assert.equal(get(s.id).pr[0].nm_vendor, 'CV Bina Interior');
+  assert.equal(get(s.id).pr[0].no_pr, 'PR/SPCK/2026/12/0003');
 });
 
 test('langkah tidak berurutan ditolak dengan pesan jelas, status tetap', () => {

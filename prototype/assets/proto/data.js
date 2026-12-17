@@ -79,12 +79,12 @@
   });
 
   var pr = [
-    { sumber: 'SIPP', no_pr: 'PR/SPCK/2026/11/0045', tgl_pr: '2026-11-18', nm_vendor: 'PT Mitra Cetak Nusantara', jumlah: 18500000,
+    { sumber: 'SIPP', no_pr: 'PR/SPCK/2026/11/0045', tgl_pr: '2026-11-18', jumlah: 18500000,
       baris: [
         { barang: 'Banner Outdoor 3x6 m', qty: 10, harga: 650000, jumlah: 6500000, no_budget_plan: 'BP-NC-01', no_coa: '6101.001' },
         { barang: 'Brosur Cluster Nava A4', qty: 4000, harga: 3000, jumlah: 12000000, no_budget_plan: 'BP-NC-01', no_coa: '6101.001' }
       ] },
-    { sumber: 'SIPP', no_pr: 'PR/SPCK/2026/12/0003', tgl_pr: '2026-12-02', nm_vendor: 'CV Bina Interior', jumlah: 9600000,
+    { sumber: 'SIPP', no_pr: 'PR/SPCK/2026/12/0003', tgl_pr: '2026-12-02', jumlah: 9600000,
       baris: [
         { barang: 'Rak Display Showroom', qty: 4, harga: 1500000, jumlah: 6000000, no_budget_plan: 'BP-NC-03', no_coa: '6103.001' },
         { barang: 'Lampu Sorot LED', qty: 12, harga: 300000, jumlah: 3600000, no_budget_plan: 'BP-NC-03', no_coa: '6103.001' }
@@ -186,7 +186,7 @@
     submitted(um({ id: 10, no_um: 'UM/SPCK/MKT/202611/0010', nik_pembuat: '11001', status: 'K', jenis_um: 'PB', tgl_pengajuan: '2026-11-29', tgl_jatuh_tempo: '2026-12-18',
       jumlah: 9600000, keperluan: 'Pembelian rak display dan lampu sorot showroom (PR SIPP)',
       no_bukti: 'BK/SPCK/2612/0010', tgl_bukti: '2026-12-08', kurs: 1,
-      pr: [{ id: 1, sumber: 'SIPP', no_pr: pr[1].no_pr, tgl_pr: pr[1].tgl_pr, nm_vendor: pr[1].nm_vendor, jumlah: pr[1].jumlah, data_pr: pr[1].baris }] }), '2026-11-30', '2026-12-01'),
+      pr: [{ id: 1, sumber: 'SIPP', no_pr: pr[1].no_pr, tgl_pr: pr[1].tgl_pr, jumlah: pr[1].jumlah, data_pr: pr[1].baris }] }), '2026-11-30', '2026-12-01'),
     // Terverifikasi (A) tetapi kiriman UM_VERIFIKASI ke Auto Journal gagal (lihat outbox): Kasbank belum bisa membuat BK.
     submitted(um({ id: 11, no_um: 'UM/SPCK/MKT/202611/0011', nik_pembuat: '11002', status: 'A', tgl_pengajuan: '2026-11-30', tgl_jatuh_tempo: '2026-12-21',
       jumlah: 2500000, keperluan: 'Perjalanan dinas pameran properti Semarang', dtl: [dtlNP('BP-NC-02', 2500000)] }), '2026-12-01', '2026-12-02'),
@@ -450,7 +450,7 @@
   var seq = { um: umList.length, pj: pjList.length, fpp: fppList.length, jmu: jmuList.length, riwayat: riwayat.length, outbox: outbox.length, usage: usage.length, cetakLog: cetakLog.length, perpanjangan: perpanjangan.length, umpr: 1 };
 
   return {
-    versi: 6,
+    versi: 7,
     today: TODAY,
     peranUser: { Pengaju: '11001', Kabag: '10010', Verifikator: '10020', Admin: '10030' },
     db: {
