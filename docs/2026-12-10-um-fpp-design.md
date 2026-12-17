@@ -500,10 +500,11 @@ Dihapus dari sistem lama:
 18. `tgl_posting_gl` dihapus dari `um_pengajuan`, `um_pertanggungjawaban`, `fpp_permohonan`; tracker UM/FPP berakhir di "Dana Diserahkan". Tetap ada di `um_jmu`.
 19. `tgl_penyerahan` dihapus dari `um_pengajuan`, `um_pertanggungjawaban`, `fpp_permohonan`: tanggal penyerahan dana sama dengan `tgl_bukti`, dan yang diakui adalah `tgl_bukti` (jatuh tempo, umur UM, filter laporan).
 20. `um_pengajuan_pr.nm_vendor` dihapus (vendor belum diketahui saat PR). `um_pengajuan_dtl.no_coa` dihapus: COA diambil dari item budget saat PJ; jurnal pengajuan memakai COA_UMK.
-21. PJ tidak punya status Batal (`X`). Satu UM hanya punya satu PJ (`um_pertanggungjawaban.um_pengajuan_id` unique). Kesalahan di PJ diselesaikan dengan Return (RT), diperbaiki, lalu proses PJ dilanjutkan.
+21. PJ tidak punya status Batal (`X`). Satu UM hanya punya satu PJ (`um_pertanggungjawaban.pengajuan_id` unique). Kesalahan di PJ diselesaikan dengan Return (RT), diperbaiki, lalu proses PJ dilanjutkan.
 22. Tidak ada `um_outbox` / `fpp_outbox`: integrasi ke Auto Journal dan Budget Monitoring memakai skema masing-masing yang sudah ditentukan, ditulis langsung. Layar Sinkronisasi dihapus.
 23. `um_user_departemen` diganti nama menjadi `um_fpp_user_departemen` dan dipakai bersama UM, PJ dan FPP (`wajib_proyek`, `boleh_natura`); `fpp_user_departemen` dihapus.
 24. `um_jenis_biaya` dan `fpp_jenis_biaya` dihapus (beserta `kd_jenis_biaya` di baris PJ/FPP). Baris tanpa item budget (unit non budget monitoring, Capex, FPP Budget Menyusul) memilih COA langsung dari master COA GL; hasilnya disimpan di `no_coa`.
+25. Primary key memakai nama tabel tanpa prefix `um_`/`fpp_`/`um_fpp_` + `_id` (mis. `um_pengajuan.pengajuan_id`, `um_pengajuan_dtl.pengajuan_dtl_id`, `fpp_permohonan.permohonan_id`), bukan `id`, supaya tidak rancu saat query memakai alias. Kolom FK memakai nama yang sama dengan PK yang dirujuk (mis. `um_pengajuan_dtl.pengajuan_id`).
 
 **Keputusan saya untuk poin 13–14 (bisa dikoreksi):**
 - Budget Menyusul FPP dilengkapi oleh pemilik dokumen (bukan Finance) kapan saja setelah diajukan sampai selesai; sekali dilengkapi tidak bisa diubah di prototype.
