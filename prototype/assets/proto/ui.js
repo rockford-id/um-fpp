@@ -222,7 +222,6 @@
       if (doc.jenis_um === 'NP' && doc.dtl && doc.dtl.length) {
         return '<div class="ds-section-title"><i class="bi bi-list-check"></i> Rincian budget</div>' + tabel([
           { label: 'Item budget', render: function (l) { return esc(l.nm_item_budget || l.no_budget_plan || '-'); } },
-          { label: 'COA', render: function (l) { return esc(l.no_coa || '-'); } },
           { label: 'Jumlah', render: function (l) { return numDok(l.jumlah, doc.kd_mata_uang); } },
           // sisa di luar pemakaian UM ini sendiri (sama dengan form dan cek store)
           { label: 'Sisa budget', render: function (l) { return numDok(root.Proto.sisaBudget(l, { doc_app: 'UM', doc_type: 'UM', doc_no: doc.no_um }), 'IDR'); } }

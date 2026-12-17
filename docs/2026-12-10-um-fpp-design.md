@@ -503,6 +503,7 @@ Dihapus dari sistem lama:
 17. `nik_pembuat` (yang meng-entry) dan `nik_pemohon` ("Diminta oleh") tetap dua kolom di `um_pengajuan`, `um_pertanggungjawaban` dan `fpp_permohonan`, walau saat ini isinya selalu sama, supaya fitur "UM untuk orang lain" seperti portal v1 (`nik_pengaju` / `no_induk_request`) bisa dibuka lagi tanpa ubah skema.
 18. `tgl_posting_gl` dihapus dari `um_pengajuan`, `um_pertanggungjawaban`, `fpp_permohonan`; tracker UM/FPP berakhir di "Dana Diserahkan". Tetap ada di `um_jmu`.
 19. `tgl_penyerahan` dihapus dari `um_pengajuan`, `um_pertanggungjawaban`, `fpp_permohonan`: tanggal penyerahan dana sama dengan `tgl_bukti`, dan yang diakui adalah `tgl_bukti` (jatuh tempo, umur UM, filter laporan).
+20. `um_pengajuan_pr.nm_vendor` dihapus (vendor belum diketahui saat PR). `um_pengajuan_dtl.no_coa` dihapus: COA diambil dari item budget saat PJ; jurnal pengajuan memakai COA_UMK.
 
 **Keputusan saya untuk poin 13–14 (bisa dikoreksi):**
 - Budget Menyusul FPP dilengkapi oleh pemilik dokumen (bukan Finance) kapan saja setelah diajukan sampai selesai; sekali dilengkapi tidak bisa diubah di prototype.

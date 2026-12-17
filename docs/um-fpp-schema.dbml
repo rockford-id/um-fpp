@@ -86,7 +86,6 @@ Table um_pengajuan_dtl {
   no_budget_plan uuid [note: 'bm_budget_plan.no_budget_plan (Capex/Umum)']
   budget_allocation_id uuid [note: 'bm_budget_allocation (Event)']
   nm_item_budget varchar(250) [note: 'salinan nama item saat dipilih']
-  no_coa varchar(30) [note: 'dari item budget']
   jumlah numeric(18,2) [not null]
   keterangan text
   Note: 'Rincian budget pengajuan — hanya jenis_um = NP dan fg_budget_monitoring = Y'

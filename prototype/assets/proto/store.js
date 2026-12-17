@@ -330,7 +330,7 @@
       var a = l.budget_allocation_id && d.master.alokasi.filter(function (x) { return x.budget_allocation_id === l.budget_allocation_id; })[0];
       var src = a || b || {};
       return { urutan: i + 1, no_budget_plan: l.no_budget_plan || (a ? a.no_budget_plan : null), budget_allocation_id: l.budget_allocation_id || null,
-        nm_item_budget: src.nm_item || src.nm_event || l.nm_item_budget || null, no_coa: src.no_coa || l.no_coa || null,
+        nm_item_budget: src.nm_item || src.nm_event || l.nm_item_budget || null,
         jumlah: typeof l.jumlah === 'string' ? Number(l.jumlah) : l.jumlah, keterangan: l.keterangan || null };
     }) : [];
     m.pr = m.jenis_um === 'PB' ? pr.filter(function (p) { return p && p.no_pr; }).map(function (p) {
@@ -498,7 +498,7 @@
       (p.data_pr || []).forEach(function (b) { r.push({ um_pengajuan_pr_id: p.id || null, no_budget_plan: b.no_budget_plan, no_coa: b.no_coa, keterangan: b.barang, atas_nama: null, dpp: b.jumlah, ppn: 0, meterai: 0 }); });
     });
     else if (um.jenis_um === 'NP') (um.dtl || []).forEach(function (l) {
-      r.push({ no_budget_plan: l.no_budget_plan, budget_allocation_id: l.budget_allocation_id, no_coa: l.no_coa, keterangan: l.keterangan, dpp: l.jumlah, ppn: 0, meterai: 0 });
+      r.push({ no_budget_plan: l.no_budget_plan, budget_allocation_id: l.budget_allocation_id, keterangan: l.keterangan, dpp: l.jumlah, ppn: 0, meterai: 0 });
     });
     return r;
   }

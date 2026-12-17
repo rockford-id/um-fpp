@@ -450,7 +450,7 @@
   var seq = { um: umList.length, pj: pjList.length, fpp: fppList.length, jmu: jmuList.length, riwayat: riwayat.length, outbox: outbox.length, usage: usage.length, cetakLog: cetakLog.length, perpanjangan: perpanjangan.length, umpr: 1 };
 
   return {
-    versi: 7,
+    versi: 8,
     today: TODAY,
     peranUser: { Pengaju: '11001', Kabag: '10010', Verifikator: '10020', Admin: '10030' },
     db: {

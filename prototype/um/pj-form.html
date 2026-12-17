@@ -108,7 +108,7 @@
     } else if (um.jenis_um === 'NP') {
       (um.dtl || []).forEach(function (b) {
         var l = barisKosong();
-        l.ref = s.fg === 'Y' ? refStr(b) : ''; l.coa = b.no_coa || ''; l.dpp = String(b.jumlah); l.ket = b.keterangan || '';
+        l.ref = s.fg === 'Y' ? refStr(b) : ''; l.coa = ''; l.dpp = String(b.jumlah); l.ket = b.keterangan || '';
         s.dtl.push(l);
       });
     }

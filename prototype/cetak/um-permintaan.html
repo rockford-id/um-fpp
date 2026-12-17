@@ -59,7 +59,6 @@
       h = '<h2 class="proto-cetak-sub">Rincian budget</h2>' + C.tabel([
         { h: 'No', f: function (l, i) { return i + 1; } },
         { h: 'Item budget', f: function (l) { return E(l.nm_item_budget || l.no_budget_plan || '-'); } },
-        { h: 'COA', f: function (l) { return E(l.no_coa || '-'); } },
         { h: 'Keterangan', f: function (l) { return E(l.keterangan || '-'); } },
         { h: 'Jumlah', r: true, f: function (l) { return E(UI.uang(l.jumlah, mu)); } }
       ], d.dtl || [], [], gaya);
