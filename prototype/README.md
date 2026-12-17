@@ -11,7 +11,7 @@ Prototype HTML klikable untuk penulisan ulang modul Uang Muka (UM), Pertanggungj
 
 Di header ada kontrol khusus prototype:
 
-- **Peran**: Pengaju, Kabag, Verifikator, Admin. Menu sidebar **tidak** difilter per peran (semua menu selalu tampil). Yang dibatasi adalah halaman dan aksinya: halaman Approval Kabag, Verifikasi, dan semua halaman Master (khusus Admin) menampilkan `ds-empty-state` (bukan error) bila peran aktif tidak sesuai, tombol aksi di form mengikuti peran, dan `store.js` menolak aksi dari peran yang salah (termasuk simpan/hapus master, ubah kepemilikan, kirim ulang outbox, dan ganti template aktif yang khusus Admin).
+- **Peran**: Pengaju, Kabag, Verifikator, Admin. Menu sidebar **tidak** difilter per peran (semua menu selalu tampil). Yang dibatasi adalah halaman dan aksinya: halaman Approval Kabag, Verifikasi, dan semua halaman Master (khusus Admin) menampilkan `ds-empty-state` (bukan error) bila peran aktif tidak sesuai, tombol aksi di form mengikuti peran, dan `store.js` menolak aksi dari peran yang salah (termasuk simpan/hapus master, ubah kepemilikan, dan ganti template aktif yang khusus Admin).
 - **Ganti peran otomatis (khusus demo)**: membuka Approval Kabag, Verifikasi Dokumen, atau halaman Master langsung mengganti peran ke Kabag / Verifikator / Admin (muncul toast), supaya data contohnya langsung terlihat. Bila peran diganti manual di header, halaman kembali menampilkan pesan khusus peran.
 - **Unit pakai Budget Monitoring** (`fg_budget_monitoring` Y/N). Bila N: pilihan budget disembunyikan, opsi jenis UM `BM` (Budget Menyusul) tidak tampil, dan COA diambil dari jenis biaya. Flag disalin ke dokumen saat dibuat, jadi dokumen yang sudah ada tetap memakai flag miliknya walau toggle diganti.
 - **Reset data**: mengembalikan seluruh data contoh awal.
@@ -73,7 +73,6 @@ Jenis permintaan dana **Event** (UM, PJ, FPP) menarik budget event dari Alokasi 
 | `master/template-cetak.html` | `GET /master/template-cetak` | `master/template-cetak` |
 | `master/penomoran.html` | `GET /master/penomoran` (lihat saja) | `master/penomoran` |
 | `master/ubah-kepemilikan.html` | `GET /master/ubah-kepemilikan` | `master/ubah-kepemilikan` |
-| `master/sinkronisasi.html` | `GET /master/sinkronisasi` (lihat saja) | `master/sinkronisasi` |
 | `simulasi/eksternal.html` | (tidak ada; khusus prototype) | (tidak ada) |
 
 Catatan: halaman cetak JMU diakses dari layar Verifikasi (penyelesaian PJ) dan laporan JMU; pemetaan menu di atas adalah usulan, sesuaikan dengan struktur `T_MODUL` final.

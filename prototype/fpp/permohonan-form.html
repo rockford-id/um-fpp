@@ -75,10 +75,10 @@
     var v = angka(dpp) * Proto.db().master.konfig.tarif_ppn;
     return mu() === 'IDR' ? Math.round(v) : rapi(v);
   }
-  // fpp_user_departemen.boleh_natura untuk pengguna aktif pada unit + departemen dokumen
+  // um_fpp_user_departemen.boleh_natura untuk pengguna aktif pada unit + departemen dokumen
   function bolehNatura() {
     var u = Proto.user();
-    return (Proto.db().master.fppUserDepartemen || []).some(function (x) {
+    return (Proto.db().master.userDepartemen || []).some(function (x) {
       return x.nik === u.nik && x.kd_unit === S.kd_unit && x.kd_departemen === S.kd_departemen && x.boleh_natura;
     });
   }
@@ -231,7 +231,7 @@
         '<td>' + (ed && S.dtl.length > 1 ? '<button type="button" class="ds-btn ds-btn-ghost" data-act="hapusBaris" data-i="' + i + '" aria-label="Hapus baris"><i class="bi bi-trash"></i></button>' : '') + '</td></tr>';
     }).join('');
     // wajib proyek dari fpp_user_departemen pembuat pada unit + departemen dokumen (sama dengan validasi store)
-    var wp = (Proto.db().master.fppUserDepartemen || []).some(function (x) { return x.nik === S.nik_pembuat && x.kd_unit === S.kd_unit && x.kd_departemen === S.kd_departemen && x.wajib_proyek; });
+    var wp = (Proto.db().master.userDepartemen || []).some(function (x) { return x.nik === S.nik_pembuat && x.kd_unit === S.kd_unit && x.kd_departemen === S.kd_departemen && x.wajib_proyek; });
     var head = '<tr><th>#</th><th>' + (fg ? (S.jenis_permintaan_dana === 'EV' ? 'Budget Event (Alokasi BM)' : 'Item Budget') : 'Jenis Biaya') + '</th>' + (kolMenyusul ? '<th>Item Budget (menyusul)</th>' : '') + '<th>COA</th><th>Proyek' + (wp ? ' <span class="ds-required">*</span>' : '') + '</th><th>Atas Nama</th><th>No Faktur</th><th>Tgl Faktur</th>' +
       (nat ? '<th>NIK Natura</th>' : '') +
       '<th class="proto-right">DPP</th><th>PPN</th><th class="proto-right">Meterai</th><th class="proto-right">Jumlah Akhir</th><th>Keterangan</th>' +

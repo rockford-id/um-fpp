@@ -76,8 +76,8 @@
         kartu('Siap penyelesaian', s, 'bi-check2-circle', 'approval/verifikasi.html', 'PJ dengan pajak selesai')
       ];
     }
-    var e = d.outbox.filter(function (o) { return o.status === 'E'; }).length;
-    return [kartu('Outbox gagal', e, 'bi-exclamation-octagon', 'master/sinkronisasi.html', 'Kiriman ke sistem eksternal yang gagal; coba ulang di Sinkronisasi')];
+    var t = Proto.today(), e = d.um.filter(function (x) { return x.status === 'K' && x.tgl_jatuh_tempo && x.tgl_jatuh_tempo < t; }).length;
+    return [kartu('UM lewat jatuh tempo', e, 'bi-exclamation-octagon', 'laporan/um-outstanding.html', 'UM outstanding yang sudah melewati jatuh tempo')];
   }
 
   function terbaru(d, u) {

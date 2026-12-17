@@ -33,7 +33,6 @@
       { nama: 'Template Cetak', href: 'master/template-cetak.html', menu: 'master/template-cetak' },
       { nama: 'Penomoran', href: 'master/penomoran.html', menu: 'master/penomoran' },
       { nama: 'Ubah Kepemilikan', href: 'master/ubah-kepemilikan.html', menu: 'master/ubah-kepemilikan' },
-      { nama: 'Sinkronisasi', href: 'master/sinkronisasi.html', menu: 'master/sinkronisasi' }
     ] },
     { nama: 'Simulasi', icon: 'bi-diagram-3', children: [
       { nama: 'Sistem Eksternal', href: 'simulasi/eksternal.html', menu: 'simulasi/eksternal' }

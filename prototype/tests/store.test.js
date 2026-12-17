@@ -478,23 +478,19 @@ test('outbox seed memuat 1 baris gagal; coba ulang (Admin) menjadikannya terkiri
   assert.equal(P.ulangOutbox(e[0].id).ok, false);
 });
 
-test('wajib_proyek di user-departemen: FPP (fpp_user_departemen) dan PJ (um_user_departemen pembuat) tanpa kd_proyek ditolak', () => {
+test('wajib_proyek di um_fpp_user_departemen: baris FPP dan PJ tanpa kd_proyek ditolak', () => {
   const dtl = (extra) => [{ no_budget_plan: 'BP-NC-04', dpp: 100_000, ppn: 0, meterai: 0, ...extra }];
   assert.ok(P.simpanFPP(fppDraft({ dtl: dtl() })).ok, 'flag mati: boleh tanpa proyek');
   const umId = umK(1_000_000);
+  const pjBaris = (extra) => [baris({ dpp: 1_000_000, ...extra })];
+  const s0 = P.simpanPJ({ um_pengajuan_id: umId, dtl: pjBaris() }); assert.ok(s0.ok, (s0.errors || []).join());
   P.setPeran('Admin');
   const kunci = { nik: '11001', kd_unit: 'SPCK', kd_departemen: 'MKT' };
-  assert.ok(P.masterSimpan('fppUserDepartemen', { ...kunci, boleh_natura: true, wajib_proyek: true }, kunci).ok);
+  assert.ok(P.masterSimpan('userDepartemen', { ...kunci, boleh_natura: true, wajib_proyek: true }, kunci).ok);
   P.setPeran('Pengaju');
   const gagal = P.simpanFPP(fppDraft({ dtl: dtl() }));
   assert.equal(gagal.ok, false); assert.match(gagal.error, /proyek wajib/);
   assert.ok(P.simpanFPP(fppDraft({ dtl: dtl({ kd_proyek: 'PRJ-01' }) })).ok);
-  // PJ: flag UM user-departemen masih mati -> boleh tanpa proyek; setelah diaktifkan wajib
-  const pjBaris = (extra) => [baris({ dpp: 1_000_000, ...extra })];
-  const s0 = P.simpanPJ({ um_pengajuan_id: umId, dtl: pjBaris() }); assert.ok(s0.ok, (s0.errors || []).join());
-  P.setPeran('Admin');
-  assert.ok(P.masterSimpan('umUserDepartemen', { ...kunci, wajib_proyek: true }, kunci).ok);
-  P.setPeran('Pengaju');
   const g2 = P.simpanPJ({ id: s0.id, dtl: pjBaris() }); assert.equal(g2.ok, false); assert.match(g2.error, /proyek wajib/);
   assert.match(P.aksi('PJ', s0.id, 'AJUKAN').error, /proyek wajib/);
   assert.ok(P.simpanPJ({ id: s0.id, dtl: pjBaris({ kd_proyek: 'PRJ-01' }) }).ok);
@@ -567,7 +563,7 @@ test('ubah kepemilikan: user baru harus anggota unit & departemen dokumen', () =
   P.setPeran('Admin');
   const r = P.ubahKepemilikan('UM', 1, '10020', 'pindah'); // Citra: departemen FIN
   assert.equal(r.ok, false); assert.match(r.error, /bukan anggota/);
-  assert.ok(P.masterSimpan('umUserDepartemen', { nik: '10020', kd_unit: 'SPCK', kd_departemen: 'MKT', wajib_proyek: false }, null).ok); // departemen tambahan
+  assert.ok(P.masterSimpan('userDepartemen', { nik: '10020', kd_unit: 'SPCK', kd_departemen: 'MKT', wajib_proyek: false }, null).ok); // departemen tambahan
   assert.ok(P.ubahKepemilikan('UM', 1, '10020', 'pindah').ok);
 });
 

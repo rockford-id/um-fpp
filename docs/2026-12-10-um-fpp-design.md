@@ -82,7 +82,7 @@ Sudah diputuskan sebelumnya:
 | **Pengaju** | Membuat dan mengubah UM / PJ / FPP, membatalkan UM / FPP (PJ tidak bisa dibatalkan); perpanjangan; melihat progres; mencetak |
 | **Kabag** | Approve / Return pengajuan UM, PJ, FPP |
 | **Verifikator** (Finance) | Approve / Return verifikasi dokumen; menentukan Cek Pajak FPP; memproses penyelesaian PJ (BK/BM/JMU); mencetak JMU |
-| **Admin UM** | Master hak approve, limit outstanding, user departemen, jenis biaya, template cetak, ubah kepemilikan; melihat counter penomoran dan antrian sinkronisasi |
+| **Admin UM** | Master hak approve, limit outstanding, user departemen, jenis biaya, template cetak, ubah kepemilikan; melihat counter penomoran |
 | *(modul lain)* | Pajak, Kasbank, Accounting, Budget Monitoring, Auto Journal: disimulasikan di prototype |
 
 - Kabag ditentukan oleh `*_hak_approve` (unit + lokasi + departemen). Pengaju memilih satu approver, dan approver tidak melihat dokumen miliknya sendiri.
@@ -296,7 +296,7 @@ Isi cetakan mengikuti cetakan lama (§10). Varian kotak tanda tangan per departe
 | Jenis FPP | Saat entry | Setelah diajukan |
 |---|---|---|
 | **Budget** | Setiap baris wajib memilih item budget (sesuai jenis permintaan dana) | Usage FPP ditulis saat Ajukan |
-| **Budget Menyusul** | Baris memakai jenis biaya (COA dari `fpp_jenis_biaya`), tanpa item budget | Pemilik melengkapi item budget per baris (status A0 s/d S). Dicek seperti FPP Budget (jenis dana, budget event, sisa); usage FPP + outbox ditulis saat itu. COA baris tidak berubah |
+| **Budget Menyusul** | Baris memakai jenis biaya (COA dari `fpp_jenis_biaya`), tanpa item budget | Pemilik melengkapi item budget per baris (status A0 s/d S). Dicek seperti FPP Budget (jenis dana, budget event, sisa); usage FPP ditulis saat itu. COA baris tidak berubah |
 
 **Jenis UM** (khusus pengajuan UM):
 
@@ -313,7 +313,7 @@ Isi cetakan mengikuti cetakan lama (§10). Varian kotak tanda tangan per departe
 - UM Budget Menyusul: tidak ada usage saat pengajuan; usage `PJUM` ditulis saat PJ diajukan.
 - UM Pembelian: **tidak menulis usage** karena budget sudah dipakai oleh PR di SIPP. UM dan PJ hanya menyimpan referensi PR.
 - FPP: usage `doc_type = 'FPP'` ditulis saat Ajukan dan dihapus saat `X`. FPP Budget Menyusul: usage ditulis saat item budget dilengkapi; bila dokumen dikembalikan lalu disimpan ulang, budget harus dilengkapi lagi.
-- Penulisan ke database budget memakai outbox (§8.3).
+- Pemakaian budget ditulis langsung ke skema Budget Monitoring (§8.3).
 
 **COA baris** diambil dari item budget yang dipilih (`bm_item_non_capex_unit_dtl.no_coa`). Untuk Capex dan unit tanpa budget monitoring, COA diambil dari `*_jenis_biaya`. COA UM karyawan (COA_UMK) tetap dari `cb_mapping`.
 
@@ -356,7 +356,7 @@ Parameter `aj_voucher_param` (diputuskan pemilik, 2026-12-11):
 | FPP, Approve Verifikator | FPP / FPP (sudah ada di spec, §15B) | `cb_transaksi` menunggu Pajak (atau langsung valid bila tanpa cek pajak) → BK |
 | Return/Batal setelah terkirim | voucher pembalik dengan key baru (O2 spec) | penonaktifan oleh job |
 
-Kunci voucher: `voucher_no` = no UM/FPP, `voucher_key` = id dokumen + jenis kejadian + siklus (urutan kejadian yang sama pada dokumen itu, sama dengan idempotency key outbox), sehingga verifikasi ulang setelah Return menghasilkan key baru. Duplikat ditolak oleh unique key Auto Journal.
+Kunci voucher: `voucher_no` = no UM/FPP, `voucher_key` = id dokumen + jenis kejadian + siklus (urutan kejadian yang sama pada dokumen itu), sehingga verifikasi ulang setelah Return menghasilkan key baru. Duplikat ditolak oleh unique key Auto Journal.
 
 **JMU selalu terbit dari hasil Pengecekan Pajak PJ** (diputuskan pemilik). Ada atau tidak ada PPh, selama jumlah UM habis terpakai (selisih 0), penyelesaiannya JMU. Karena voucher JMU memakai `fg_pph = N`, baris PPh **ditulis sendiri oleh modul UM** sebagai baris akun biasa (`sumber = APP`), dari PPh per baris hasil Pengecekan Pajak.
 
@@ -368,10 +368,7 @@ Jurnal JMU (jalur GL), seimbang:
 ### 8.3 Konsistensi & status balik
 
 - **Penulisan:**
-  - Bila `aj_*` berada di database PostgreSQL yang sama dengan UM/FPP, voucher ditulis **dalam transaksi yang sama** dengan perubahan status.
-  - Bila berbeda database (item terbuka O10/O11 di spec Auto Journal), dipakai outbox `um_outbox`/`fpp_outbox` + job pengirim.
-  - Penulisan pemakaian budget (`bm_budget_usage`) selalu lewat outbox karena databasenya lain.
-  - Yang gagal terus muncul di layar admin **Sinkronisasi**.
+  - Voucher Auto Journal (`aj_*`) dan pemakaian budget (`bm_budget_usage`) ditulis **langsung ke skema masing-masing yang sudah ditentukan**, dalam transaksi yang sama dengan perubahan status. Tidak ada tabel outbox maupun layar Sinkronisasi (keputusan 22).
 - **Status balik** dibaca oleh job terjadwal (misalnya tiap 5 menit). Sumber utamanya **status yang ditulis balik job Auto Journal ke `aj_*`** (mis. `sync_status`, `no_bukti`, `aj_voucher_sl.jurnal_dtl_ref`).
 
   | Status UM/FPP | Informasi yang dibutuhkan |
@@ -437,7 +434,7 @@ prototype/
   laporan/saldo-bulanan.html, laporan/konsolidasi.html
   master/hak-approve.html, master/limit-outstanding.html, master/user-departemen.html,
   master/jenis-biaya.html, master/template-cetak.html, master/penomoran.html (lihat saja),
-  master/ubah-kepemilikan.html, master/sinkronisasi.html
+  master/ubah-kepemilikan.html
 ```
 
 **Laporan** (filter → kolom; total per mata uang):
@@ -504,6 +501,8 @@ Dihapus dari sistem lama:
 19. `tgl_penyerahan` dihapus dari `um_pengajuan`, `um_pertanggungjawaban`, `fpp_permohonan`: tanggal penyerahan dana sama dengan `tgl_bukti`, dan yang diakui adalah `tgl_bukti` (jatuh tempo, umur UM, filter laporan).
 20. `um_pengajuan_pr.nm_vendor` dihapus (vendor belum diketahui saat PR). `um_pengajuan_dtl.no_coa` dihapus: COA diambil dari item budget saat PJ; jurnal pengajuan memakai COA_UMK.
 21. PJ tidak punya status Batal (`X`). Satu UM hanya punya satu PJ (`um_pertanggungjawaban.um_pengajuan_id` unique). Kesalahan di PJ diselesaikan dengan Return (RT), diperbaiki, lalu proses PJ dilanjutkan.
+22. Tidak ada `um_outbox` / `fpp_outbox`: integrasi ke Auto Journal dan Budget Monitoring memakai skema masing-masing yang sudah ditentukan, ditulis langsung. Layar Sinkronisasi dihapus.
+23. `um_user_departemen` diganti nama menjadi `um_fpp_user_departemen` dan dipakai bersama UM, PJ dan FPP (`wajib_proyek`, `boleh_natura`); `fpp_user_departemen` dihapus.
 
 **Keputusan saya untuk poin 13–14 (bisa dikoreksi):**
 - Budget Menyusul FPP dilengkapi oleh pemilik dokumen (bukan Finance) kapan saja setelah diajukan sampai selesai; sekali dilengkapi tidak bisa diubah di prototype.

@@ -98,14 +98,9 @@
     { kd_jenis_biaya: 'JB04', nama: 'Pemeliharaan & Perbaikan', no_coa: '6204.001', aktif: true }
   ];
 
-  // User per departemen (um_user_departemen / fpp_user_departemen): wajib_proyek mewajibkan kd_proyek pada baris PJ / FPP;
-  // boleh_natura (FPP) menentukan checkbox Natura di form FPP.
-  var umUserDepartemen = [
-    { nik: '11001', kd_unit: 'SPCK', kd_departemen: 'MKT', wajib_proyek: false },
-    { nik: '11002', kd_unit: 'SPCK', kd_departemen: 'MKT', wajib_proyek: false },
-    { nik: '11003', kd_unit: 'SPCK', kd_departemen: 'MKT', wajib_proyek: false }
-  ];
-  var fppUserDepartemen = [
+  // User per departemen (um_fpp_user_departemen, dipakai bersama UM/PJ/FPP): wajib_proyek mewajibkan kd_proyek pada baris PJ / FPP;
+  // boleh_natura menentukan checkbox Natura di form FPP.
+  var userDepartemen = [
     { nik: '11001', kd_unit: 'SPCK', kd_departemen: 'MKT', wajib_proyek: false, boleh_natura: true },
     { nik: '11002', kd_unit: 'SPCK', kd_departemen: 'MKT', wajib_proyek: false, boleh_natura: true },
     { nik: '11003', kd_unit: 'SPCK', kd_departemen: 'MKT', wajib_proyek: false, boleh_natura: false }
@@ -447,14 +442,14 @@
   var seq = { um: umList.length, pj: pjList.length, fpp: fppList.length, jmu: jmuList.length, riwayat: riwayat.length, outbox: outbox.length, usage: usage.length, cetakLog: cetakLog.length, perpanjangan: perpanjangan.length, umpr: 1 };
 
   return {
-    versi: 9,
+    versi: 10,
     today: TODAY,
     peranUser: { Pengaju: '11001', Kabag: '10010', Verifikator: '10020', Admin: '10030' },
     db: {
       um: umList, pj: pjList, fpp: fppList, jmu: jmuList, riwayat: riwayat, penomoran: penomoran, usage: usage,
       cetakLog: cetakLog, outbox: outbox, perpanjangan: perpanjangan,
       master: { unit: unit, departemen: departemen, karyawan: karyawan, hakApprove: hakApprove, limit: limit, budget: budget, alokasi: alokasi, alokasiEvent: alokasiEvent, alokasiUnit: alokasiUnit,
-        pr: pr, jenisBiaya: jenisBiaya, umUserDepartemen: umUserDepartemen, fppUserDepartemen: fppUserDepartemen, template: template, kurs: kurs, konfig: konfig },
+        pr: pr, jenisBiaya: jenisBiaya, userDepartemen: userDepartemen, template: template, kurs: kurs, konfig: konfig },
       meta: { today: TODAY, seq: seq }
     }
   };

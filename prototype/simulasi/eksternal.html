@@ -18,7 +18,7 @@
     <div id="menunggu"></div>
   </section>
   <section class="ds-section">
-    <div class="ds-section-title"><i class="bi bi-send"></i> Outbox <span class="ds-section-meta" id="outboxMeta"></span></div>
+    <div class="ds-section-title"><i class="bi bi-send"></i> Data ke Auto Journal / Budget Monitoring <span class="ds-section-meta" id="outboxMeta"></span></div>
     <div id="outbox"></div>
   </section>
 </template>
@@ -87,7 +87,7 @@
       { label: 'Kejadian', render: function (o) { return E(o.kejadian); } },
       { label: 'Status', render: function (o) { var s = OUTBOX_STATUS[o.status] || [o.status, 'neutral']; return '<span class="ds-badge ds-badge-' + s[1] + '">' + E(s[0]) + '</span>'; } },
       { label: 'Dibuat', render: function (o) { return E(UI.waktu(o.created_at)); } }
-    ], ob, { empty: 'Outbox masih kosong' });
+    ], ob, { empty: 'Belum ada data terkirim' });
   }
 
   // ---------- aksi ----------

@@ -197,7 +197,7 @@
         '<td>' + (ed && !pb && S.dtl.length > 1 ? '<button type="button" class="ds-btn ds-btn-ghost" data-act="hapusBaris" data-i="' + i + '" aria-label="Hapus baris"><i class="bi bi-trash"></i></button>' : '') + '</td></tr>';
     }).join('');
     // wajib proyek dari um_user_departemen pembuat PJ pada unit + departemen (sama dengan validasi store)
-    var wp = (Proto.db().master.umUserDepartemen || []).some(function (x) { return x.nik === S.nik_pembuat && x.kd_unit === S.kd_unit && x.kd_departemen === S.kd_departemen && x.wajib_proyek; });
+    var wp = (Proto.db().master.userDepartemen || []).some(function (x) { return x.nik === S.nik_pembuat && x.kd_unit === S.kd_unit && x.kd_departemen === S.kd_departemen && x.wajib_proyek; });
     var head = '<tr><th>#</th><th>' + (fg ? 'Item Budget' : 'Jenis Biaya') + '</th><th>COA</th><th>Proyek' + (wp ? ' <span class="ds-required">*</span>' : '') + '</th><th>Atas Nama</th><th>No Kwitansi</th><th>Tgl</th>' +
       '<th class="proto-right">DPP</th><th>PPN</th><th class="proto-right">Meterai</th><th class="proto-right">Jumlah Akhir</th><th>Keterangan</th>' +
       (pph ? '<th class="proto-right">PPh</th><th>COA PPh</th>' : '') + '<th></th></tr>';

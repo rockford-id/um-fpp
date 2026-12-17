@@ -16,9 +16,7 @@
   <section class="ds-section">
     <div class="ds-section-title"><i class="bi bi-building"></i> Departemen</div>
     <div id="dept"></div>
-    <div class="ds-section-title proto-lap-bagian"><i class="bi bi-people"></i> User departemen UM (um_user_departemen)</div>
-    <div id="isiUM"></div>
-    <div class="ds-section-title proto-lap-bagian"><i class="bi bi-people"></i> User departemen FPP (fpp_user_departemen)</div>
+    <div class="ds-section-title proto-lap-bagian"><i class="bi bi-people"></i> User departemen UM &amp; FPP (um_fpp_user_departemen)</div>
     <div id="isi"></div>
   </section>
 </template>
@@ -48,18 +46,12 @@
     { key: 'nik', label: 'User', type: 'select', options: UI.opsi.kar(), wajib: true }, { key: 'kd_unit', label: 'Unit', type: 'select', options: UI.opsi.unit(), wajib: true },
     { key: 'kd_departemen', label: 'Departemen', type: 'select', options: UI.opsi.dept(), wajib: true }
   ];
-  UI.masterCrud(document.getElementById('isiUM'), {
-    nama: 'umUserDepartemen', judul: 'user departemen UM', kunci: ['nik', 'kd_unit', 'kd_departemen'],
-    rows: function () { return Proto.db().master.umUserDepartemen; },
-    cols: kolomUser,
-    fields: fieldUser.concat([{ key: 'wajib_proyek', label: 'Wajib proyek', type: 'checkbox', cek: 'Baris PJ wajib berisi proyek' }])
-  });
   UI.masterCrud(document.getElementById('isi'), {
-    nama: 'fppUserDepartemen', judul: 'user departemen FPP', kunci: ['nik', 'kd_unit', 'kd_departemen'],
-    rows: function () { return Proto.db().master.fppUserDepartemen; },
+    nama: 'userDepartemen', judul: 'user departemen', kunci: ['nik', 'kd_unit', 'kd_departemen'],
+    rows: function () { return Proto.db().master.userDepartemen; },
     cols: kolomUser.concat([{ label: 'Boleh Natura', render: function (r) { return UI.yaTidak(r.boleh_natura); } }]),
     fields: fieldUser.concat([
-      { key: 'wajib_proyek', label: 'Wajib proyek', type: 'checkbox', cek: 'Baris FPP wajib berisi proyek' },
+      { key: 'wajib_proyek', label: 'Wajib proyek', type: 'checkbox', cek: 'Baris PJ / FPP wajib berisi proyek' },
       { key: 'boleh_natura', label: 'Natura', type: 'checkbox', cek: 'Boleh memilih Natura pada FPP' }
     ])
   });

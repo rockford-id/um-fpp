@@ -259,17 +259,18 @@ Table um_hak_approve {
   Note: 'Pengganti um_hak_approve_2.approval_1..5 — satu baris per approver'
 }
 
-Table um_user_departemen {
+Table um_fpp_user_departemen {
   id bigserial [pk]
   nik varchar(20) [not null]
   kd_unit varchar(10) [not null]
   kd_departemen varchar(20) [not null]
-  wajib_proyek boolean [not null, default: false]
+  wajib_proyek boolean [not null, default: false, note: 'baris PJ / FPP wajib berisi proyek']
+  boleh_natura boolean [not null, default: false, note: 'boleh memilih Natura pada FPP']
 
   indexes {
     (nik, kd_unit, kd_departemen) [unique]
   }
-  Note: 'Departemen tambahan di luar departemen HRMS'
+  Note: 'Departemen tambahan di luar departemen HRMS — dipakai bersama UM, PJ dan FPP'
 }
 
 Table um_jenis_biaya {
@@ -338,27 +339,6 @@ Table um_cetak_log {
     (dokumen_tipe, dokumen_id)
   }
   Note: 'Format terkunci (template_cetak_id di dokumen), nilai mengikuti data terkini'
-}
-
-Table um_outbox {
-  id bigserial [pk]
-  dokumen_tipe varchar(3) [not null]
-  dokumen_id bigint [not null]
-  tujuan varchar(5) [not null, note: 'AJ (Fintegra aj_*, bila beda DB) / BM (bm_budget_usage)']
-  kejadian varchar(40) [not null, note: 'UM_VERIFIKASI / PJ_VERIFIKASI / PJ_JMU / BUDGET_UM / BUDGET_PJUM / VOID ...']
-  idempotency_key varchar(120) [not null, unique]
-  payload jsonb [not null]
-  status varchar(1) [not null, default: 'N', note: 'N pending · Y terkirim · E gagal']
-  percobaan integer [not null, default: 0]
-  error_terakhir text
-  hasil_ref varchar(50) [note: 'id di sistem tujuan']
-  created_at timestamp [not null, default: `now()`]
-  terkirim_at timestamp
-
-  indexes {
-    (status, created_at)
-  }
-  Note: 'Ditulis satu transaksi dengan perubahan status; job antrian mengirim ke DB tujuan'
 }
 
 Ref: um_pengajuan.template_cetak_id > um_template_cetak.id
@@ -476,19 +456,6 @@ Table fpp_hak_approve {
   }
 }
 
-Table fpp_user_departemen {
-  id bigserial [pk]
-  nik varchar(20) [not null]
-  kd_unit varchar(10) [not null]
-  kd_departemen varchar(20) [not null]
-  wajib_proyek boolean [not null, default: false]
-  boleh_natura boolean [not null, default: false]
-
-  indexes {
-    (nik, kd_unit, kd_departemen) [unique]
-  }
-}
-
 Table fpp_jenis_biaya {
   kd_jenis_biaya varchar(20) [pk]
   nama varchar(150) [not null]
@@ -532,25 +499,6 @@ Table fpp_cetak_log {
   cetakan_ke integer [not null]
   created_at timestamp [not null, default: `now()`]
   created_by varchar(20) [not null]
-}
-
-Table fpp_outbox {
-  id bigserial [pk]
-  fpp_permohonan_id bigint [not null, ref: > fpp_permohonan.id]
-  tujuan varchar(5) [not null, note: 'AJ / BM']
-  kejadian varchar(40) [not null, note: 'FPP_VERIFIKASI / BUDGET_FPP / VOID']
-  idempotency_key varchar(120) [not null, unique]
-  payload jsonb [not null]
-  status varchar(1) [not null, default: 'N']
-  percobaan integer [not null, default: 0]
-  error_terakhir text
-  hasil_ref varchar(50)
-  created_at timestamp [not null, default: `now()`]
-  terkirim_at timestamp
-
-  indexes {
-    (status, created_at)
-  }
 }
 
 Ref: fpp_permohonan.template_cetak_id > fpp_template_cetak.id

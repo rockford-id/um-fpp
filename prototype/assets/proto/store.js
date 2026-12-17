@@ -425,7 +425,7 @@
     if (fg !== 'Y' && !boleh && !l.kd_jenis_biaya) e.push(no + ': jenis biaya wajib dipilih.');
     else if (!l.no_coa) e.push(no + ': COA tidak ditemukan; pilih item budget atau jenis biaya yang memiliki COA.');
   }
-  // wajib_proyek ada di master user-departemen (um_user_departemen untuk PJ, fpp_user_departemen untuk FPP), per nik + unit + departemen.
+  // wajib_proyek ada di master user-departemen (um_fpp_user_departemen, sama untuk PJ dan FPP), per nik + unit + departemen.
   function wajibProyek(d, koleksi, nik, unit, dept) {
     return (d.master[koleksi] || []).some(function (x) { return x.nik === nik && x.kd_unit === unit && x.kd_departemen === dept && x.wajib_proyek; });
   }
@@ -461,7 +461,7 @@
     if (!pj.tgl_pj) e.push('Tanggal PJ wajib diisi.');
     cekApproverDok(d, pj, pj.nik_pembuat, e);
     if (!pj.dtl || !pj.dtl.length) { e.push('Rincian pemakaian wajib diisi.'); return e; }
-    var wp = wajibProyek(d, 'umUserDepartemen', pj.nik_pembuat, pj.kd_unit, pj.kd_departemen);
+    var wp = wajibProyek(d, 'userDepartemen', pj.nik_pembuat, pj.kd_unit, pj.kd_departemen);
     pj.dtl.forEach(function (l, i) {
       var no = 'Baris ' + (i + 1);
       cekBarisNominal(l, mu, no, e);
@@ -596,7 +596,7 @@
     if (!k) e.push('Pemohon tidak ditemukan.');
     else if (k.kd_unit !== m.kd_unit || k.kd_departemen !== m.kd_departemen) e.push('Pemohon harus berada di unit dan departemen yang sama.');
     if (!m.dtl || !m.dtl.length) { e.push('Rincian pembayaran wajib diisi.'); return e; }
-    var wp = wajibProyek(d, 'fppUserDepartemen', pembuat, m.kd_unit, m.kd_departemen);
+    var wp = wajibProyek(d, 'userDepartemen', pembuat, m.kd_unit, m.kd_departemen);
     m.dtl.forEach(function (l, i) {
       var no = 'Baris ' + (i + 1);
       cekBarisNominal(l, mu, no, e);
@@ -1077,8 +1077,7 @@
   var MASTER = {
     hakApprove: { kunci: ['kd_unit', 'kd_lokasi', 'kd_departemen'], wajib: ['kd_unit', 'kd_lokasi', 'kd_departemen', 'nik_approver'], label: 'Hak approve' },
     limit: { kunci: ['kd_unit', 'kd_departemen', 'kd_mata_uang'], wajib: ['kd_unit', 'kd_mata_uang', 'maks_qty', 'maks_jumlah'], label: 'Limit outstanding' },
-    umUserDepartemen: { kunci: ['nik', 'kd_unit', 'kd_departemen'], wajib: ['nik', 'kd_unit', 'kd_departemen'], label: 'User departemen UM' },
-    fppUserDepartemen: { kunci: ['nik', 'kd_unit', 'kd_departemen'], wajib: ['nik', 'kd_unit', 'kd_departemen'], label: 'User departemen FPP' },
+    userDepartemen: { kunci: ['nik', 'kd_unit', 'kd_departemen'], wajib: ['nik', 'kd_unit', 'kd_departemen'], label: 'User departemen' },
     departemen: { kunci: ['kd_departemen'], wajib: ['kd_departemen', 'nama'], label: 'Departemen' },
     jenisBiaya: { kunci: ['kd_jenis_biaya'], wajib: ['kd_jenis_biaya', 'nama', 'no_coa'], label: 'Jenis biaya' }
   };
@@ -1095,7 +1094,7 @@
     if (r.kd_unit !== undefined && !adaUnit(r.kd_unit)) e.push('Unit ' + r.kd_unit + ' tidak dikenal.');
     if (nama !== 'departemen' && nama !== 'jenisBiaya' && !adaDept(r.kd_departemen)) e.push('Departemen ' + r.kd_departemen + ' tidak dikenal.');
     if (nama === 'hakApprove' && !adaNik(r.nik_approver)) e.push('Approver ' + r.nik_approver + ' tidak dikenal.');
-    if ((nama === 'fppUserDepartemen' || nama === 'umUserDepartemen') && !adaNik(r.nik)) e.push('NIK ' + r.nik + ' tidak dikenal.');
+    if (nama === 'userDepartemen' && !adaNik(r.nik)) e.push('NIK ' + r.nik + ' tidak dikenal.');
     if (nama === 'limit') {
       if (!(r.kd_mata_uang in d.master.kurs)) e.push('Mata uang ' + r.kd_mata_uang + ' tidak dikenal.');
       else {
@@ -1147,7 +1146,7 @@
     if (doc.status === 'S' || doc.status === 'X') return { ok: false, error: 'Dokumen berstatus ' + statusLabel(doc.status, tipe).label + ' tidak dapat dialihkan.' };
     var k = d.master.karyawan.filter(function (x) { return x.nik === nikBaru; })[0];
     if (!k) return { ok: false, error: 'User baru tidak ditemukan.' };
-    var udKoleksi = tipe === 'UM' ? 'umUserDepartemen' : 'fppUserDepartemen';
+    var udKoleksi = 'userDepartemen';
     var anggota = (k.kd_unit === doc.kd_unit && k.kd_departemen === doc.kd_departemen) ||
       (d.master[udKoleksi] || []).some(function (x) { return x.nik === nikBaru && x.kd_unit === doc.kd_unit && x.kd_departemen === doc.kd_departemen; });
     if (!anggota) return { ok: false, error: 'User baru (' + k.nama + ') bukan anggota unit ' + doc.kd_unit + ' departemen ' + namaDept(d, doc.kd_departemen) + '.' };
