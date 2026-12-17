@@ -361,7 +361,7 @@
   }
 
   // ---------- PJ / FPP: util & validasi ----------
-  var COA_UMK = '1105.002';
+  var COA_UMK = '1105.002', COA_BANK = '1102.001';
   function rapi(n) { return Math.round(n * 100) / 100; }
   function num(v) { return typeof v === 'string' && v !== '' ? Number(v) : v; }
   function umDari(d, id) { return d.um.filter(function (x) { return x.id === id; })[0] || null; }
@@ -371,6 +371,7 @@
     if (h) return h.nm_item || h.nm_event;
     h = (m.coa || []).filter(function (x) { return x.no_coa === no; })[0]; if (h) return h.nama;
     if (no === COA_UMK) return 'Uang Muka Karyawan';
+    if (no === COA_BANK) return 'Kas/Bank (akun pasti dari bukti Kasbank)';
     if (no === '2102.003') return 'Utang PPh Pasal 23';
     return pph ? 'Utang PPh' : no;
   }
@@ -557,6 +558,16 @@
       r.push(Object.assign({ no_coa: l.coa_pph, debet: 0, kredit: l.pph }, dim(l)));
       r.push(Object.assign({ no_coa: l.no_coa, debet: l.pph, kredit: 0 }, dim(l)));
     });
+    return r;
+  }
+  // Simulasi jurnal penyelesaian PJ. JMU = jurnalJMU; BK/BM = ditambah baris Kas/Bank sebesar selisih
+  // (BM: debet, karyawan mengembalikan sisa; BK: kredit, perusahaan membayar kekurangan).
+  function jurnalPenyelesaian(pj) {
+    var d = load();
+    if (typeof pj === 'number') pj = dok('PJ', pj);
+    var r = jurnalJMU(pj), s = hitungPJ(pj).selisih, bank = { no_coa: d.master.konfig.coa_bank || COA_BANK, kd_proyek: null, kd_departemen: pj.kd_departemen || null, kd_cluster: null };
+    if (s > 0) r.push(Object.assign(bank, { debet: s, kredit: 0 }));
+    else if (s < 0) r.push(Object.assign(bank, { debet: 0, kredit: rapi(-s) }));
     return r;
   }
   function buatJMU(ctx, pj, um) {
@@ -1171,7 +1182,7 @@
     init: init, reset: reset, db: db,
     peran: peran, setPeran: setPeran, user: user, flagBM: flagBM, setFlagBM: setFlagBM,
     today: today, setToday: setToday, nextNo: nextNo,
-    simpanUM: simpanUM, simpanPJ: simpanPJ, hitungPJ: hitungPJ, simpanFPP: simpanFPP, lengkapiBudgetFPP: lengkapiBudgetFPP, alokasiEvent: alokasiEvent, jurnalJMU: jurnalJMU, cetak: cetak, terbilang: terbilang,
+    simpanUM: simpanUM, simpanPJ: simpanPJ, hitungPJ: hitungPJ, simpanFPP: simpanFPP, lengkapiBudgetFPP: lengkapiBudgetFPP, alokasiEvent: alokasiEvent, jurnalJMU: jurnalJMU, jurnalPenyelesaian: jurnalPenyelesaian, cetak: cetak, terbilang: terbilang,
     setTemplateAktif: setTemplateAktif, aksi: aksi, dok: dok,
     masterSimpan: masterSimpan, masterHapus: masterHapus, ubahKepemilikan: ubahKepemilikan, coaNama: function (no) { return coaNama(load(), no); },
     limitInfo: limitInfo, sisaBudget: sisaBudget, statusLabel: statusLabel, umBelumPJ: umBelumPJ,

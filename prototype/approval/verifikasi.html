@@ -104,7 +104,7 @@
         { label: 'Selisih', render: function (p) { return '<span class="proto-num proto-mono' + (p.selisih < 0 ? ' proto-neg' : '') + '">' + E(UI.uang(p.selisih, p.kd_mata_uang)) + '</span>'; } },
         { label: 'Total PPh', render: function (p) { return num(p.total_pph, p.kd_mata_uang); } },
         { label: 'Jenis penyelesaian', render: function (p) { return E(PENYELESAIAN[Proto.hitungPJ(p).penyelesaian]); } },
-        { label: 'Aksi', render: function (p) { return '<span class="proto-actions-cell">' + tombolReturn('PJ', p.id, 'P') + '<button type="button" class="ds-btn ds-btn-primary" data-act="proses" data-id="' + p.id + '"><i class="bi bi-gear"></i><span>Proses</span></button></span>'; } }
+        { label: 'Aksi', render: function (p) { return '<span class="proto-actions-cell">' + tombolReturn('PJ', p.id, 'P') + '<button type="button" class="ds-btn ds-btn-secondary" data-act="jurnal" data-id="' + p.id + '"><i class="bi bi-journal-text"></i><span>Lihat jurnal</span></button><button type="button" class="ds-btn ds-btn-primary" data-act="proses" data-id="' + p.id + '"><i class="bi bi-gear"></i><span>Proses</span></button></span>'; } }
       ], rows, { empty: 'Tidak ada PJ yang menunggu penyelesaian' });
     h += '<div class="proto-detail"><div class="ds-section-title"><i class="bi bi-check2-all"></i> Diproses hari ini</div>' + UI.tabel([
       { label: 'No UM', render: function (p) { return '<a href="../um/pj-form.html?id=' + p.id + '">' + E(p.no_um) + '</a>'; } },
@@ -146,6 +146,35 @@
     var arah = tipe === 'FPP' ? (opts.cek_pajak ? 'Menunggu Pajak' : 'Kasbank (tanpa cek pajak)') : tipe === 'PJ' ? 'Menunggu Pajak' : 'Terverifikasi (Kasbank membuat BK)';
     UI.approveDok(tipe, id, { status: STATUS, opts: opts, arah: arah, pesanOk: 'Dokumen ' + noDok(tipe, id) + ' diverifikasi.', selesai: render });
   }
+  // Simulasi jurnal penyelesaian (sebelum diproses): biaya per baris, PPh, Uang Muka Karyawan, dan Kas/Bank sebesar selisih (BK/BM).
+  function tabelJurnal(pj) {
+    var mu = pj.kd_mata_uang, rows = Proto.jurnalPenyelesaian(pj), td = 0, tk = 0;
+    var uang = function (v) { return v ? '<span class="proto-num proto-mono">' + E(UI.uang(v, mu)) + '</span>' : '<span class="proto-muted">-</span>'; };
+    var body = rows.map(function (l) {
+      td += l.debet || 0; tk += l.kredit || 0;
+      return '<tr><td class="proto-mono">' + E(l.no_coa || '-') + '</td><td>' + E(Proto.coaNama(l.no_coa) || '-') + '</td><td>' + E(l.kd_departemen || '-') + '</td><td>' + E(l.kd_proyek || '-') + '</td><td>' + E(l.kd_cluster || '-') + '</td>' +
+        '<td class="proto-right">' + uang(l.debet) + '</td><td class="proto-right">' + uang(l.kredit) + '</td></tr>';
+    }).join('');
+    var seimbang = Math.abs(td - tk) < 0.005;
+    return '<table class="ds-table ds-table-sm ds-table-striped"><thead><tr><th>No Perkiraan</th><th>Nama Perkiraan</th><th>Departemen</th><th>Proyek</th><th>Cluster</th><th class="proto-right">Debet</th><th class="proto-right">Kredit</th></tr></thead><tbody>' + body + '</tbody>' +
+      '<tfoot><tr><th colspan="5">Total</th><th class="proto-right">' + uang(td) + '</th><th class="proto-right">' + uang(tk) + '</th></tr></tfoot></table>' +
+      '<p class="proto-note">' + (seimbang ? 'Debet = kredit (seimbang).' : 'Debet tidak sama dengan kredit, periksa data.') + '</p>';
+  }
+  function lihatJurnal(id) {
+    var pj = Proto.dok('PJ', id), h = Proto.hitungPJ(pj), mu = pj.kd_mata_uang;
+    var ket = {
+      BK: 'BK: perusahaan membayar kekurangan ' + UI.uang(-h.selisih, mu) + ' ke karyawan (kredit Kas/Bank).',
+      BM: 'BM: karyawan mengembalikan sisa ' + UI.uang(h.selisih, mu) + ' (debet Kas/Bank).',
+      JMU: 'JMU: uang muka habis terpakai, tanpa Kas/Bank; diterbitkan sebagai Jurnal Memorial.'
+    }[h.penyelesaian];
+    Portal.modal({
+      title: 'Simulasi jurnal penyelesaian: ' + pj.no_um,
+      html: '<p>' + E(ket) + ' PPh dicatat kredit di COA PPh hasil Pengecekan Pajak, dengan pasangan debet di COA biaya baris yang sama.</p>' + tabelJurnal(pj) +
+        (h.penyelesaian === 'JMU' ? '' : '<p class="proto-muted">Akun Kas/Bank di sini hanya ilustrasi; akun pasti mengikuti bukti BK/BM yang dibuat Kasbank.</p>'),
+      footer: '<button type="button" class="ds-btn ds-btn-secondary" data-ds-modal-action="close">Tutup</button>',
+      size: 'lg'
+    });
+  }
   function proses(id) {
     var h = Proto.hitungPJ(Proto.dok('PJ', id));
     Portal.confirm({ title: 'Proses penyelesaian?', message: 'PJ ' + noDok('PJ', id) + ' diselesaikan sebagai ' + h.penyelesaian + (h.penyelesaian === 'JMU' ? ' (JMU diterbitkan, UM dan PJ selesai).' : '.') }).then(function (ok) {
@@ -160,7 +189,7 @@
     var tg = b.getAttribute('data-ds-target');
     if (tg) { tabAktif = tg; return; }
     var a = b.getAttribute('data-act'), tipe = b.getAttribute('data-tipe'), id = +b.getAttribute('data-id');
-    if (a === 'approve') verifikasiApprove(tipe, id); else if (a === 'return') UI.kembalikanDok(tipe, id, { status: b.getAttribute('data-status') || STATUS, selesai: render }); else if (a === 'proses') proses(id);
+    if (a === 'approve') verifikasiApprove(tipe, id); else if (a === 'return') UI.kembalikanDok(tipe, id, { status: b.getAttribute('data-status') || STATUS, selesai: render }); else if (a === 'proses') proses(id); else if (a === 'jurnal') lihatJurnal(id);
   });
   document.addEventListener('change', function (e) {
     var t = e.target;
