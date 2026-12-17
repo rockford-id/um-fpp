@@ -257,16 +257,15 @@
     var jumlah = tipe === 'UM' ? doc.jumlah : tipe === 'PJ' ? doc.total_pemakaian : doc.jumlah_akhir;
     var kep = tipe === 'UM' ? doc.keperluan : tipe === 'PJ' ? (um ? um.keperluan : '-') : doc.keterangan;
     var h = '<section class="ds-section" data-kartu="' + tipe + ':' + doc.id + '">' +
-      '<div class="proto-card-head"><span class="proto-card-title">' + esc(no) + '</span>' + badge(doc.status, tipe) + '</div>' +
-      '<dl class="ds-dl">' +
-      '<dt>No</dt><dd>' + esc(no) + '</dd>' +
-      '<dt>Tgl</dt><dd>' + esc(tgl(tglDok)) + '</dd>' +
-      '<dt>Pemohon</dt><dd>' + esc(nama(doc.nik_pemohon)) + '</dd>' +
-      '<dt>Seksi</dt><dd>' + esc(deptNama(doc.kd_departemen)) + '</dd>' +
-      '<dt>Jenis dana / jenis UM</dt><dd>' + esc(jenis) + '</dd>' +
-      '<dt>Mata Uang / Jumlah</dt><dd>' + esc(doc.kd_mata_uang) + ' · ' + monoDok(uang(jumlah, doc.kd_mata_uang)) +
-        (tipe === 'PJ' && um ? ' <span class="proto-muted">(UM ' + esc(uang(um.jumlah, um.kd_mata_uang)) + ', selisih ' + esc(uang(doc.selisih, doc.kd_mata_uang)) + ')</span>' : '') + '</dd>' +
-      '<dt>Keperluan</dt><dd>' + esc(kep || '-') + '</dd>' +
+      '<div class="proto-card-head"><div class="proto-card-id"><span class="proto-card-title">' + esc(no) + '</span>' + badge(doc.status, tipe) + '</div>' +
+        '<div class="proto-card-amount">' + monoDok(uang(jumlah, doc.kd_mata_uang)) +
+        (tipe === 'PJ' && um ? '<small>UM ' + esc(uang(um.jumlah, um.kd_mata_uang)) + ' · selisih ' + esc(uang(doc.selisih, doc.kd_mata_uang)) + '</small>' : '') + '</div></div>' +
+      '<dl class="proto-facts">' +
+      '<div><dt>Tanggal</dt><dd>' + esc(tgl(tglDok)) + '</dd></div>' +
+      '<div><dt>Pemohon</dt><dd>' + esc(nama(doc.nik_pemohon)) + '</dd></div>' +
+      '<div><dt>Seksi</dt><dd>' + esc(deptNama(doc.kd_departemen)) + '</dd></div>' +
+      '<div><dt>' + (tipe === 'FPP' ? 'Jenis dana' : 'Jenis dana / UM') + '</dt><dd>' + esc(jenis) + '</dd></div>' +
+      '<div class="proto-fact-wide"><dt>' + (tipe === 'FPP' ? 'Keterangan' : 'Keperluan') + '</dt><dd>' + esc(kep || '-') + '</dd></div>' +
       '</dl><div class="proto-detail">' + barisDetail(tipe, doc) + '</div>' +
       '<div class="proto-card-actions"><a href="' + T.detail + doc.id + '">Lihat detail</a><span class="proto-grow"></span>' + (extra || '') +
       '<button type="button" class="ds-btn ds-btn-danger" data-act="return" data-tipe="' + tipe + '" data-id="' + doc.id + '"><i class="bi bi-arrow-return-left"></i><span>Return</span></button>' +

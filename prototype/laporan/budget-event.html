@@ -55,14 +55,14 @@
       var pakai = dipakai ? 'Ya' : 'Tidak';
       return '<section class="ds-section">' +
         '<div class="ds-section-title"><i class="bi bi-calendar-event"></i> ' + E(h.no_allocation) + ' — ' + E(h.nm_allocation) + ' <span class="ds-section-meta">' + st + '</span></div>' +
-        '<dl class="ds-dl">' +
-          '<dt>Tipe</dt><dd>Event</dd><dt>Mst unit pemilik</dt><dd>' + E(h.kd_mst_unit) + '</dd>' +
-          '<dt>Periode pemakaian</dt><dd>' + E(UI.tgl(h.periode_start)) + ' s/d ' + E(UI.tgl(h.periode_end)) + '</dd>' +
-          '<dt>Tanggal event</dt><dd>' + E(UI.tgl(h.event_start)) + ' s/d ' + E(UI.tgl(h.event_end)) + '</dd>' +
-          '<dt>Bisa dipakai ' + E(unitLogin) + ' hari ini</dt><dd>' + pakai + '</dd>' +
-          '<dt>Unit pengguna</dt><dd>' + E(pengguna.join(', ') || '— (hanya unit di bawah ' + h.kd_mst_unit + ')') + '</dd>' +
-          '<dt>Budget / Realisasi / Sisa</dt><dd>' + rp(total) + ' / ' + rp(real) + ' / ' + rp(total - real) + '</dd>' +
+        '<dl class="proto-facts">' +
+          '<div><dt>Mst unit pemilik</dt><dd>' + E(h.kd_mst_unit) + '</dd></div>' +
+          '<div><dt>Periode pemakaian</dt><dd>' + E(UI.tgl(h.periode_start)) + ' – ' + E(UI.tgl(h.periode_end)) + '</dd></div>' +
+          '<div><dt>Tanggal event</dt><dd>' + E(UI.tgl(h.event_start)) + ' – ' + E(UI.tgl(h.event_end)) + '</dd></div>' +
+          '<div><dt>Unit pengguna</dt><dd>' + E(pengguna.join(', ') || '— (hanya unit di bawah ' + h.kd_mst_unit + ')') + '</dd></div>' +
+          '<div><dt>Bisa dipakai ' + E(unitLogin) + ' hari ini</dt><dd>' + pakai + '</dd></div>' +
         '</dl>' +
+        '<div class="proto-kpi"><div><span class="proto-kpi-l">Budget</span><b>' + rp(total) + '</b></div><div><span class="proto-kpi-l">Realisasi</span><b>' + rp(real) + '</b></div><div><span class="proto-kpi-l">Sisa</span><b>' + rp(total - real) + '</b></div></div>' +
         '<div class="proto-scroll">' + UI.tabel([
           { label: 'Rincian', key: 'nama' }, { label: 'Budget plan', key: 'plan' }, { label: 'Bulan', key: 'bln' },
           { label: 'Qty', align: 'right', render: function (r) { return E(r.qty.toLocaleString('id-ID')); } }, { label: 'Satuan', key: 'sat' },
