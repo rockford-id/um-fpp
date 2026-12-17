@@ -89,7 +89,7 @@
     if (tipe === 'UM') {
       add('Verifikasi Dokumen', doc.tgl_approve_verifikasi || ev.verif || r >= S('A'), infoEv(ev.verif, doc.user_approve_verifikasi, doc.tgl_approve_verifikasi));
       add('BK Finance', r >= S('K0'), kasbank());
-      add('Dana Diserahkan', doc.tgl_penyerahan || r >= S('K'), doc.tgl_penyerahan ? 'Diserahkan ' + tgl(doc.tgl_penyerahan) : '');
+      add('Dana Diserahkan', r >= S('K'), r >= S('K') && doc.tgl_bukti ? 'Diserahkan ' + tgl(doc.tgl_bukti) : '');
     } else if (tipe === 'PJ') {
       add('Verifikasi', doc.tgl_approve_verifikasi || ev.verif || r >= S('P0'), infoEv(ev.verif, doc.user_approve_verifikasi, doc.tgl_approve_verifikasi));
       add('Cek Pajak', doc.tgl_pajak_selesai || r >= S('P'), doc.tgl_pajak_selesai ? 'Selesai ' + tgl(doc.tgl_pajak_selesai) : '');
@@ -102,7 +102,7 @@
       add(lewat ? 'Cek Pajak (dilewati)' : 'Cek Pajak', lewat ? r >= S('P0') : (doc.tgl_pajak_selesai || r >= S('K0')),
         doc.tgl_pajak_selesai ? 'Selesai ' + tgl(doc.tgl_pajak_selesai) : '');
       add('BK Finance', r >= S('K0'), kasbank());
-      add('Dana Diserahkan', doc.tgl_penyerahan || doc.status === 'S', doc.tgl_penyerahan ? 'Diserahkan ' + tgl(doc.tgl_penyerahan) : '');
+      add('Dana Diserahkan', doc.status === 'S', doc.status === 'S' && doc.tgl_bukti ? 'Diserahkan ' + tgl(doc.tgl_bukti) : '');
     }
     // RT: langkah sebelum langkah tempat return = selesai (info tetap); langkah return = aktif; sisanya kosong.
     if (doc.status === 'RT') {
@@ -330,14 +330,14 @@
     return t.toISOString().slice(0, 10);
   }
   // UM yang masih outstanding pada tanggal akhir: sudah diserahkan <= akhir dan belum diselesaikan sampai akhir.
-  // Akhir outstanding: PJ BK/BM = tgl_penyerahan bukti PJ; PJ JMU = tgl_penyelesaian.
+  // Akhir outstanding: PJ BK/BM = tgl_bukti PJ; PJ JMU = tgl_penyelesaian.
   function umOutstandingPada(akhir) {
     var d = root.Proto.db();
     return d.um.filter(function (u) {
-      if (!u.tgl_penyerahan || u.tgl_penyerahan.slice(0, 10) > akhir || u.status === 'X' || u.status === 'N') return false;
+      if (!u.tgl_bukti || u.status === 'K0' || u.tgl_bukti.slice(0, 10) > akhir || u.status === 'X' || u.status === 'N') return false;
       if (u.status !== 'S') return true;
       var p = d.pj.filter(function (x) { return x.um_pengajuan_id === u.id && x.status === 'S'; })[0];
-      var tAkhir = p ? (p.jenis_penyelesaian === 'JMU' ? p.tgl_penyelesaian : p.tgl_penyerahan) : null;
+      var tAkhir = p ? (p.jenis_penyelesaian === 'JMU' ? p.tgl_penyelesaian : p.tgl_bukti) : null;
       var sel = tAkhir ? String(tAkhir).slice(0, 10) : null;
       return !sel || sel > akhir;
     });

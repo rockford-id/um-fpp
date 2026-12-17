@@ -179,7 +179,7 @@ FPP:  N ▶ A0 ▶ A1 ─(cek_pajak)▶ P0 ─[Pajak selesai]▶ K0 ─[penyerah
                   └(tanpa pajak)────────────────────▶ K0
 ```
 
-- Saat dana diserahkan (`K`), `tgl_penyerahan`, `no_bukti`, dan `kurs` terisi. `tgl_jatuh_tempo` dihitung ulang menjadi tgl penyerahan + N hari, digeser ke hari kerja bila jatuh di Sabtu/Minggu. N diatur di konfigurasi (lama: 7).
+- Saat dana diserahkan (`K`), `no_bukti`, `tgl_bukti`, dan `kurs` terisi. Tanggal yang diakui sebagai tanggal penyerahan adalah `tgl_bukti` (tidak ada kolom `tgl_penyerahan`). `tgl_jatuh_tempo` dihitung ulang menjadi tgl bukti + N hari, digeser ke hari kerja bila jatuh di Sabtu/Minggu. N diatur di konfigurasi (lama: 7).
 - Satu UM punya paling banyak satu PJ aktif. PJ hanya bisa dibuat untuk UM berstatus `K`.
 - **selisih = jumlah UM − Σ(DPP + PPN + meterai).** PPh **tidak** ikut. PPh diisi per baris saat Pengecekan Pajak dan otomatis masuk jurnal, tetapi **tidak tampil di cetakan PJ** (diputuskan pemilik).
 - Mata uang PJ sama dengan mata uang UM-nya.
@@ -238,7 +238,7 @@ Kolom nomor juga diberi `UNIQUE` sebagai pengaman.
 - Field wajib: departemen, jumlah, keperluan, approver, jenis permintaan dana, jenis UM.
 - Tanggal pengajuan UM tidak bisa dipilih: otomatis tanggal hari ini saat dokumen dibuat (keputusan pemilik, 2026-12-11).
 - "Diminta oleh" tidak bisa dipilih: otomatis user yang login. Pemohon hanya bisa berubah lewat Ubah Kepemilikan oleh Admin (keputusan pemilik, 2026-12-11).
-- Jatuh tempo tidak diisi saat pengajuan. Jatuh tempo terisi otomatis saat Finance menyerahkan dana (tanggal penyerahan + konfigurasi hari jatuh tempo, digeser ke hari kerja). Setelah itu hanya bisa diubah lewat Perpanjangan UM, dan tanggal baru tidak boleh sebelum hari ini (keputusan pemilik, 2026-12-11).
+- Jatuh tempo tidak diisi saat pengajuan. Jatuh tempo terisi otomatis saat Finance menyerahkan dana (tgl bukti + konfigurasi hari jatuh tempo, digeser ke hari kerja). Setelah itu hanya bisa diubah lewat Perpanjangan UM, dan tanggal baru tidak boleh sebelum hari ini (keputusan pemilik, 2026-12-11).
 - FPP mengikuti aturan yang sama: tanggal FPP otomatis hari ini dan "Diminta oleh" otomatis user login (keputusan pemilik, 2026-12-11).
 - Nominal IDR harus bilangan bulat; mata uang lain boleh 2 desimal.
 - Pada baris PJ/FPP, checkbox PPN mengisi otomatis tarif × DPP. Tarif diambil dari konfigurasi.
@@ -445,11 +445,11 @@ prototype/
 
 | Layar | Lama | Filter | Kolom |
 |---|---|---|---|
-| UM Outstanding | lap_um_out | Tgl penyerahan, rentang jumlah, karyawan, bagian, semua unit | No UM, Lokasi, No/Tgl Bukti, NIK, Nama, HP, Email, Departemen, Jatuh Tempo, Mata Uang, Jumlah, Umur, Keterlambatan, Keterangan |
+| UM Outstanding | lap_um_out | Tgl bukti, rentang jumlah, karyawan, bagian, semua unit | No UM, Lokasi, No/Tgl Bukti, NIK, Nama, HP, Email, Departemen, Jatuh Tempo, Mata Uang, Jumlah, Umur, Keterlambatan, Keterangan |
 | UM Belum PJ | lap_um_onprg_outstd | Lokasi, Departemen | Departemen, Lokasi, No UM, Tgl Pengajuan, NIK, Pengaju, Keterangan |
-| Pengajuan | lap_pengajuan | Tgl penyerahan, No Reff | No UM, Tgl UM, Lokasi, No/Tgl Reff, Penyerahan, NIK, Nama, Bagian, Keperluan, Mata Uang, Jumlah |
-| Pertanggungjawaban | lap_pengembalian | Tgl penyerahan, nama | No UM, NIK, Nama, Tgl Pengajuan, Tgl PJ, Bagian, Keperluan, Jumlah UM, Total Pemakaian, Sisa |
-| Transaksi | lap_tran_um | Tgl penyerahan | No Bukti, Tgl Bukti, No UM, Nama, Jumlah, Status |
+| Pengajuan | lap_pengajuan | Tgl bukti, No Reff | No UM, Tgl UM, Lokasi, No/Tgl Reff, Tgl Bukti, NIK, Nama, Bagian, Keperluan, Mata Uang, Jumlah |
+| Pertanggungjawaban | lap_pengembalian | Tgl bukti UM, nama | No UM, NIK, Nama, Tgl Pengajuan, Tgl PJ, Bagian, Keperluan, Jumlah UM, Total Pemakaian, Sisa |
+| Transaksi | lap_tran_um | Tgl bukti | No Bukti, Tgl Bukti, No UM, Nama, Jumlah, Status |
 | JMU | lap_jmu | Periode | No JMU, Tgl JMU, Unit, No UM, Jumlah, Keperluan |
 | Batal | lap_um_batal | Bulan, tahun | Bagian UM & FPP: No, Tgl Pengajuan, Tgl Batal, NIK, Nama, Bagian, Mata Uang, Jumlah, Keperluan |
 | Saldo Bulanan | lap_bln | Periode | Saldo GL (saldo buku besar akun UM, dibaca dari GL), lalu NIK, Nama, Mata Uang, Saldo Outstanding |
@@ -502,6 +502,7 @@ Dihapus dari sistem lama:
 16. Kolom waktu memakai `timestamp` tanpa zona (bukan `timestamptz`). Zona waktu aplikasi (`APP_TIMEZONE`) dan koneksi database dikunci ke `Asia/Jakarta`.
 17. `nik_pembuat` (yang meng-entry) dan `nik_pemohon` ("Diminta oleh") tetap dua kolom di `um_pengajuan`, `um_pertanggungjawaban` dan `fpp_permohonan`, walau saat ini isinya selalu sama, supaya fitur "UM untuk orang lain" seperti portal v1 (`nik_pengaju` / `no_induk_request`) bisa dibuka lagi tanpa ubah skema.
 18. `tgl_posting_gl` dihapus dari `um_pengajuan`, `um_pertanggungjawaban`, `fpp_permohonan`; tracker UM/FPP berakhir di "Dana Diserahkan". Tetap ada di `um_jmu`.
+19. `tgl_penyerahan` dihapus dari `um_pengajuan`, `um_pertanggungjawaban`, `fpp_permohonan`: tanggal penyerahan dana sama dengan `tgl_bukti`, dan yang diakui adalah `tgl_bukti` (jatuh tempo, umur UM, filter laporan).
 
 **Keputusan saya untuk poin 13–14 (bisa dikoreksi):**
 - Budget Menyusul FPP dilengkapi oleh pemilik dokumen (bukan Finance) kapan saja setelah diajukan sampai selesai; sekali dilengkapi tidak bisa diubah di prototype.

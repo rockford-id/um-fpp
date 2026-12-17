@@ -37,7 +37,7 @@ Table um_pengajuan {
   fg_budget_monitoring char(1) [not null, note: 'salinan t_sub_unit.fg_budget_monitoring saat dibuat (Y/N)']
   tgl_pengajuan date [not null]
   tgl_dibutuhkan date
-  tgl_jatuh_tempo date [not null, note: 'dihitung ulang saat penyerahan; bisa diperpanjang']
+  tgl_jatuh_tempo date [not null, note: 'tgl_bukti + N hari saat dana diserahkan; bisa diperpanjang']
   kd_mata_uang varchar(5) [not null, default: 'IDR']
   kurs numeric(18,6) [note: 'dari bukti BK saat penyerahan']
   jumlah numeric(18,2) [not null, note: '> 0; IDR tanpa desimal; = sum(um_pengajuan_dtl.jumlah) bila NP']
@@ -62,8 +62,7 @@ Table um_pengajuan {
   // dari Kasbank (sinkron)
   cb_transaksi_id bigint [note: 'websa cb_transaksi.transaksi_id']
   no_bukti varchar(30)
-  tgl_bukti date
-  tgl_penyerahan date
+  tgl_bukti date [note: '= tanggal dana diserahkan (yang diakui); dasar jatuh tempo, umur & laporan']
   tgl_sinkron_terakhir timestamp
 
   created_at timestamp [not null, default: `now()`]
@@ -76,7 +75,7 @@ Table um_pengajuan {
     (nik_pemohon, status, kd_mata_uang) [note: 'cek limit outstanding']
     (nik_approver, status)
     tgl_jatuh_tempo
-    tgl_penyerahan
+    tgl_bukti [note: 'filter laporan']
   }
 }
 
@@ -158,8 +157,7 @@ Table um_pertanggungjawaban {
 
   cb_transaksi_id bigint [note: 'websa cb_transaksi.transaksi_id (PENGEMBALIAN)']
   no_bukti varchar(30) [note: 'BK/BM penyelesaian']
-  tgl_bukti date
-  tgl_penyerahan date
+  tgl_bukti date [note: '= tanggal dana diserahkan (yang diakui); dasar jatuh tempo, umur & laporan']
   um_jmu_id bigint [ref: - um_jmu.id]
   tgl_sinkron_terakhir timestamp
 
@@ -418,8 +416,7 @@ Table fpp_permohonan {
 
   cb_transaksi_id bigint [note: 'websa cb_transaksi.transaksi_id']
   no_bukti varchar(30)
-  tgl_bukti date
-  tgl_penyerahan date
+  tgl_bukti date [note: '= tanggal dana diserahkan (yang diakui); dasar jatuh tempo, umur & laporan']
   tgl_sinkron_terakhir timestamp
 
   created_at timestamp [not null, default: `now()`]

@@ -30,7 +30,7 @@
 
   UI.laporan(document.getElementById('isi'), {
     filters: [
-      { key: 'dari', label: 'Tgl penyerahan dari', type: 'date' }, { key: 'sampai', label: 'Tgl penyerahan sampai', type: 'date' },
+      { key: 'dari', label: 'Tgl bukti dari', type: 'date' }, { key: 'sampai', label: 'Tgl bukti sampai', type: 'date' },
       { key: 'min', label: 'Jumlah min', type: 'number' }, { key: 'maks', label: 'Jumlah maks', type: 'number' },
       { key: 'kar', label: 'Karyawan', ph: 'NIK / nama' }, { key: 'bagian', label: 'Bagian', type: 'select', options: UI.opsi.dept('Semua bagian') },
       { key: 'unit', label: 'Unit', type: 'select', options: UI.opsi.unit('Semua unit') }
@@ -50,7 +50,7 @@
       var mn = UI.num(f.min), mx = UI.num(f.maks);
       return Proto.db().um.filter(function (u) {
         if (u.status !== 'K') return false;
-        if (!UI.tglOk(u.tgl_penyerahan, f.dari, f.sampai)) return false;
+        if (!UI.tglOk(u.tgl_bukti, f.dari, f.sampai)) return false;
         if (mn !== null && u.jumlah < mn) return false; if (mx !== null && u.jumlah > mx) return false;
         if (!UI.cocokNama(u.nik_pemohon, f.kar)) return false;
         if (f.bagian && u.kd_departemen !== f.bagian) return false;
@@ -60,7 +60,7 @@
         var k = UI.kar(u.nik_pemohon);
         return { no_um: u.no_um, kd_lokasi: u.kd_lokasi, no_bukti: u.no_bukti, tgl_bukti: u.tgl_bukti, nik: u.nik_pemohon, nama: k.nama || u.nik_pemohon, hp: k.hp, email: k.email,
           dept: UI.deptNama(u.kd_departemen), jatuh_tempo: u.tgl_jatuh_tempo, kd_mata_uang: u.kd_mata_uang, jumlah: u.jumlah,
-          umur: UI.hari(u.tgl_penyerahan, Proto.today()), keterangan: u.keperluan };
+          umur: UI.hari(u.tgl_bukti, Proto.today()), keterangan: u.keperluan };
       }).sort(function (a, b) { return a.jatuh_tempo < b.jatuh_tempo ? -1 : 1; });
     }
   });

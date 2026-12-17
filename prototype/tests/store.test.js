@@ -144,7 +144,7 @@ test('Return setelah Kasbank membuat bukti ditolak', () => {
   const r = P.aksi('UM', id, 'RETURN', { catatan: 'x' });
   assert.equal(r.ok, false); assert.match(r.error, /K0|Kasbank|BK/); assert.equal(get(id).status, 'K0');
   assert.ok(P.aksi('UM', id, 'SIM_SERAH').ok);
-  const u = get(id); assert.equal(u.status, 'K'); assert.ok(u.no_bukti); assert.equal(u.tgl_penyerahan, '2026-12-11');
+  const u = get(id); assert.equal(u.status, 'K'); assert.ok(u.no_bukti); assert.equal(u.tgl_bukti, '2026-12-11');
   assert.equal(u.tgl_jatuh_tempo, '2026-12-18'); // Jumat 11 Des + 7 = Jumat 18 Des
 });
 

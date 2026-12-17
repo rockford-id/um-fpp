@@ -349,7 +349,7 @@
         kd_lokasi: (d.master.unit.filter(function (x) { return x.kd_unit === unit; })[0] || {}).kd_lokasi || '', nik_pembuat: u.nik,
         fg_budget_monitoring: fg, kurs: null, status: 'N', catatan_return: null, template_cetak_id: null, created_at: now, created_by: u.nik };
       ['user_submit', 'tgl_submit', 'user_approve_kabag', 'tgl_approve_kabag', 'user_approve_verifikasi', 'tgl_approve_verifikasi', 'user_return', 'tgl_return',
-        'user_batal', 'tgl_batal', 'cb_transaksi_id', 'no_bukti', 'tgl_bukti', 'tgl_penyerahan', 'tgl_sinkron_terakhir'].forEach(function (k) { doc[k] = null; });
+        'user_batal', 'tgl_batal', 'cb_transaksi_id', 'no_bukti', 'tgl_bukti', 'tgl_sinkron_terakhir'].forEach(function (k) { doc[k] = null; });
       d.um.push(doc);
     }
     m.pr.forEach(function (p) { if (!p.id) p.id = nextId(d, 'umpr'); }); // um_pengajuan_pr.id: dirujuk baris PJ (um_pengajuan_pr_id)
@@ -531,7 +531,7 @@
     if (!doc) {
       doc = { id: nextId(d, 'pj'), jenis_penyelesaian: null, status: 'N', catatan_return: null, template_cetak_id: null, created_at: now, created_by: u.nik };
       ['user_submit', 'tgl_submit', 'user_approve_kabag', 'tgl_approve_kabag', 'user_approve_verifikasi', 'tgl_approve_verifikasi', 'tgl_pajak_selesai', 'user_penyelesaian',
-        'tgl_penyelesaian', 'user_return', 'tgl_return', 'user_batal', 'tgl_batal', 'cb_transaksi_id', 'no_bukti', 'tgl_bukti', 'tgl_penyerahan', 'um_jmu_id',
+        'tgl_penyelesaian', 'user_return', 'tgl_return', 'user_batal', 'tgl_batal', 'cb_transaksi_id', 'no_bukti', 'tgl_bukti', 'um_jmu_id',
         'tgl_sinkron_terakhir'].forEach(function (k) { doc[k] = null; });
       d.pj.push(doc);
     }
@@ -663,7 +663,7 @@
         kd_lokasi: (d.master.unit.filter(function (x) { return x.kd_unit === unit; })[0] || {}).kd_lokasi || '', nik_pembuat: u.nik, fg_budget_monitoring: fg, kurs: null,
         cek_pajak: true, status: 'N', catatan_return: null, template_cetak_id: null, tgl_budget_lengkap: null, user_budget_lengkap: null, created_at: now, created_by: u.nik };
       ['user_submit', 'tgl_submit', 'user_approve_kabag', 'tgl_approve_kabag', 'user_approve_verifikasi', 'tgl_approve_verifikasi', 'tgl_pajak_selesai', 'user_return', 'tgl_return',
-        'user_batal', 'tgl_batal', 'cb_transaksi_id', 'no_bukti', 'tgl_bukti', 'tgl_penyerahan', 'tgl_sinkron_terakhir'].forEach(function (k) { doc[k] = null; });
+        'user_batal', 'tgl_batal', 'cb_transaksi_id', 'no_bukti', 'tgl_bukti', 'tgl_sinkron_terakhir'].forEach(function (k) { doc[k] = null; });
       d.fpp.push(doc);
     }
     m.dtl.forEach(function (l) { l.id = nextId(d, 'fppdtl'); });
@@ -751,7 +751,7 @@
         efek: function (doc, o, ctx) {
           if (o.no_bukti) { doc.no_bukti = String(o.no_bukti); doc.tgl_bukti = doc.tgl_bukti || ctx.today; }
           else if (!doc.no_bukti) buatBukti(ctx, doc, awal(doc));
-          doc.tgl_penyerahan = ctx.today; doc.kurs = ctx.d.master.kurs[doc.kd_mata_uang] || 1; doc.tgl_sinkron_terakhir = ctx.now;
+          doc.kurs = ctx.d.master.kurs[doc.kd_mata_uang] || 1; doc.tgl_sinkron_terakhir = ctx.now;
           if (tipe === 'PJ') selesaikanUM(ctx, doc, 'PJ selesai: ' + doc.no_bukti);
         }, catatan: function (doc) { return doc.no_bukti; } },
       // Void bukti di Kasbank: hanya status + riwayat (sumber KASBANK), tanpa outbox; PJ/FPP tetap K0 menunggu bukti baru.
@@ -1004,8 +1004,8 @@
       SIM_SERAH: { dari: ['K0'], ke: 'K', peran: ['*'], riwayat: 'PENYERAHAN', sumber: 'KASBANK',
         efek: function (doc, o, ctx) {
           if (o.no_bukti) doc.no_bukti = String(o.no_bukti);
-          doc.tgl_penyerahan = ctx.today; doc.kurs = ctx.d.master.kurs[doc.kd_mata_uang] || 1; doc.tgl_sinkron_terakhir = ctx.now;
-          doc.tgl_jatuh_tempo = geserKerja(addDays(ctx.today, ctx.d.master.konfig.hari_jatuh_tempo));
+          doc.tgl_bukti = doc.tgl_bukti || ctx.today; doc.kurs = ctx.d.master.kurs[doc.kd_mata_uang] || 1; doc.tgl_sinkron_terakhir = ctx.now;
+          doc.tgl_jatuh_tempo = geserKerja(addDays(doc.tgl_bukti, ctx.d.master.konfig.hari_jatuh_tempo)); // tgl bukti = tgl penyerahan yang diakui
         }, catatan: function (doc) { return doc.no_bukti; } },
       // Void bukti: UM kembali ke A (menunggu BK baru); tanpa outbox, hanya status + riwayat KASBANK.
       SIM_VOID: { dari: ['K0'], ke: 'A', peran: ['*'], riwayat: 'VOID_BUKTI', sumber: 'KASBANK',

@@ -133,7 +133,7 @@
       user_submit: null, tgl_submit: null, user_approve_kabag: null, tgl_approve_kabag: null,
       user_approve_verifikasi: null, tgl_approve_verifikasi: null, user_return: null, tgl_return: null,
       user_batal: null, tgl_batal: null,
-      cb_transaksi_id: null, no_bukti: null, tgl_bukti: null, tgl_penyerahan: null, tgl_sinkron_terakhir: null,
+      cb_transaksi_id: null, no_bukti: null, tgl_bukti: null, tgl_sinkron_terakhir: null,
       created_by: o.nik_pembuat || '11001', dtl: [], pr: []
     };
     for (var k in o) d[k] = o[k];
@@ -163,11 +163,11 @@
       jumlah: 8000000, keperluan: 'Perjalanan dinas survei kompetitor Bandung', dtl: [dtlNP('BP-NC-02', 8000000)] }), '2026-11-27'),
     submitted(um({ id: 3, no_um: 'UM/SPCK/MKT/202611/0003', nik_pembuat: '11001', status: 'K', tgl_pengajuan: '2026-11-06', tgl_jatuh_tempo: '2026-11-16',
       jumlah: 10000000, keperluan: 'Biaya cetak materi promosi pameran properti', template_cetak_id: 1,
-      no_bukti: 'BK/SPCK/2611/0212', tgl_bukti: '2026-11-09', tgl_penyerahan: '2026-11-09', kurs: 1,
+      no_bukti: 'BK/SPCK/2611/0212', tgl_bukti: '2026-11-09', kurs: 1,
       tgl_sinkron_terakhir: ts('2026-12-11', '08:00:00'), dtl: [dtlNP('BP-NC-01', 10000000)] }), '2026-11-07', '2026-11-08'),
     submitted(um({ id: 4, no_um: 'UM/SPCK/MKT/202611/0004', nik_pembuat: '11001', status: 'K', jenis_um: 'BM', tgl_pengajuan: '2026-11-30', tgl_jatuh_tempo: '2026-12-21',
       kd_mata_uang: 'USD', jumlah: 2000, keperluan: 'Uang muka kunjungan studi banding developer Singapura',
-      no_bukti: 'BK/SPCK/2612/0004', tgl_bukti: '2026-12-07', tgl_penyerahan: '2026-12-07', kurs: 15800,
+      no_bukti: 'BK/SPCK/2612/0004', tgl_bukti: '2026-12-07', kurs: 15800,
       tgl_sinkron_terakhir: ts('2026-12-11', '08:00:00') }), '2026-12-01', '2026-12-02'),
     submitted(um({ id: 5, no_um: 'UM/SPCK/MKT/202611/0005', nik_pembuat: '11001', status: 'RT', tgl_pengajuan: '2026-11-20', tgl_jatuh_tempo: '2026-12-18',
       jumlah: 3000000, keperluan: 'Perjalanan dinas koordinasi dengan kontraktor', catatan_return: 'Lampiran RAB perjalanan belum ada, mohon dilengkapi.',
@@ -176,16 +176,16 @@
       jumlah: 1500000, keperluan: 'Pembelian perlengkapan acara (dibatalkan, acara ditunda)' }),
     submitted(um({ id: 7, no_um: 'UM/SPCK/MKT/202611/0007', nik_pembuat: '11002', status: 'K', tgl_pengajuan: '2026-11-13', tgl_jatuh_tempo: '2026-11-23',
       jumlah: 6000000, keperluan: 'Pemeliharaan ruang pemasaran',
-      no_bukti: 'BK/SPCK/2611/0230', tgl_bukti: '2026-11-16', tgl_penyerahan: '2026-11-16', kurs: 1, dtl: [dtlNP('BP-NC-03', 6000000)] }), '2026-11-14', '2026-11-15'),
+      no_bukti: 'BK/SPCK/2611/0230', tgl_bukti: '2026-11-16', kurs: 1, dtl: [dtlNP('BP-NC-03', 6000000)] }), '2026-11-14', '2026-11-15'),
     submitted(um({ id: 8, no_um: 'UM/SPCK/MKT/202611/0008', nik_pembuat: '11003', status: 'K', tgl_pengajuan: '2026-11-16', tgl_jatuh_tempo: '2026-11-26',
       jumlah: 10000000, keperluan: 'Renovasi kecil area display showroom',
-      no_bukti: 'BK/SPCK/2611/0245', tgl_bukti: '2026-11-19', tgl_penyerahan: '2026-11-19', kurs: 1, dtl: [dtlNP('BP-NC-03', 10000000)] }), '2026-11-17', '2026-11-18'),
+      no_bukti: 'BK/SPCK/2611/0245', tgl_bukti: '2026-11-19', kurs: 1, dtl: [dtlNP('BP-NC-03', 10000000)] }), '2026-11-17', '2026-11-18'),
     submitted(um({ id: 9, no_um: 'UM/SPCK/MKT/202611/0009', nik_pembuat: '11002', status: 'S', tgl_pengajuan: '2026-11-02', tgl_jatuh_tempo: '2026-11-12',
       jumlah: 5550000, keperluan: 'Biaya perjalanan dinas Surabaya', template_cetak_id: 1,
-      no_bukti: 'BK/SPCK/2611/0180', tgl_bukti: '2026-11-04', tgl_penyerahan: '2026-11-04', kurs: 1, dtl: [dtlNP('BP-NC-02', 5550000)] }), '2026-11-03', '2026-11-03'),
+      no_bukti: 'BK/SPCK/2611/0180', tgl_bukti: '2026-11-04', kurs: 1, dtl: [dtlNP('BP-NC-02', 5550000)] }), '2026-11-03', '2026-11-03'),
     submitted(um({ id: 10, no_um: 'UM/SPCK/MKT/202611/0010', nik_pembuat: '11001', status: 'K', jenis_um: 'PB', tgl_pengajuan: '2026-11-29', tgl_jatuh_tempo: '2026-12-18',
       jumlah: 9600000, keperluan: 'Pembelian rak display dan lampu sorot showroom (PR SIPP)',
-      no_bukti: 'BK/SPCK/2612/0010', tgl_bukti: '2026-12-08', tgl_penyerahan: '2026-12-08', kurs: 1,
+      no_bukti: 'BK/SPCK/2612/0010', tgl_bukti: '2026-12-08', kurs: 1,
       pr: [{ id: 1, sumber: 'SIPP', no_pr: pr[1].no_pr, tgl_pr: pr[1].tgl_pr, nm_vendor: pr[1].nm_vendor, jumlah: pr[1].jumlah, data_pr: pr[1].baris }] }), '2026-11-30', '2026-12-01'),
     // Terverifikasi (A) tetapi kiriman UM_VERIFIKASI ke Auto Journal gagal (lihat outbox): Kasbank belum bisa membuat BK.
     submitted(um({ id: 11, no_um: 'UM/SPCK/MKT/202611/0011', nik_pembuat: '11002', status: 'A', tgl_pengajuan: '2026-11-30', tgl_jatuh_tempo: '2026-12-21',
@@ -193,11 +193,11 @@
     // Outstanding, PJ-nya sedang menunggu verifikasi (contoh tab "PJ UM" di Verifikasi Dokumen).
     submitted(um({ id: 12, no_um: 'UM/SPCK/MKT/202611/0012', nik_pembuat: '11003', status: 'K', tgl_pengajuan: '2026-11-18', tgl_jatuh_tempo: '2026-11-27',
       jumlah: 4000000, keperluan: 'Perjalanan dinas survei lokasi event Bekasi',
-      no_bukti: 'BK/SPCK/2611/0251', tgl_bukti: '2026-11-20', tgl_penyerahan: '2026-11-20', kurs: 1, dtl: [dtlNP('BP-NC-02', 4000000)] }), '2026-11-19', '2026-11-19'),
+      no_bukti: 'BK/SPCK/2611/0251', tgl_bukti: '2026-11-20', kurs: 1, dtl: [dtlNP('BP-NC-02', 4000000)] }), '2026-11-19', '2026-11-19'),
     // Selesai lewat BM: karyawan mengembalikan sisa dana (contoh kas masuk di laporan Transaksi).
     submitted(um({ id: 13, no_um: 'UM/SPCK/MKT/202611/0013', nik_pembuat: '11001', status: 'S', tgl_pengajuan: '2026-11-03', tgl_jatuh_tempo: '2026-11-12',
       jumlah: 4000000, keperluan: 'Konsumsi dan perlengkapan rapat koordinasi agen properti', template_cetak_id: 1,
-      no_bukti: 'BK/SPCK/2611/0185', tgl_bukti: '2026-11-05', tgl_penyerahan: '2026-11-05', kurs: 1, dtl: [dtlNP('BP-NC-01', 4000000)] }), '2026-11-04', '2026-11-04')
+      no_bukti: 'BK/SPCK/2611/0185', tgl_bukti: '2026-11-05', kurs: 1, dtl: [dtlNP('BP-NC-01', 4000000)] }), '2026-11-04', '2026-11-04')
   ];
 
   function pjDtl(urutan, plan, dpp, ppn, meterai, pph, coaPph, ket) {
@@ -213,7 +213,7 @@
       jenis_penyelesaian: null, status: 'N', catatan_return: null, template_cetak_id: null,
       user_submit: null, tgl_submit: null, user_approve_kabag: null, tgl_approve_kabag: null, user_approve_verifikasi: null, tgl_approve_verifikasi: null,
       tgl_pajak_selesai: null, user_penyelesaian: null, tgl_penyelesaian: null, user_return: null, tgl_return: null, user_batal: null, tgl_batal: null,
-      cb_transaksi_id: null, no_bukti: null, tgl_bukti: null, tgl_penyerahan: null, um_jmu_id: null, tgl_sinkron_terakhir: null,
+      cb_transaksi_id: null, no_bukti: null, tgl_bukti: null, um_jmu_id: null, tgl_sinkron_terakhir: null,
       created_by: o.nik_pembuat || '11002', dtl: []
     };
     for (var k in o) d[k] = o[k];
@@ -240,7 +240,7 @@
       dtl: [pjDtl(1, 'BP-NC-02', 2500000, 275000, 0, 0, null, 'Tiket pesawat dan hotel'), pjDtl(2, 'BP-NC-02', 900000, 0, 10000, 0, null, 'Transportasi lokal')] }), '2026-11-29'),
     submitted(pj({ id: 5, um_pengajuan_id: 13, nik_pembuat: '11001', status: 'S', tgl_pj: '2026-11-12', jenis_penyelesaian: 'BM', template_cetak_id: 1,
       user_penyelesaian: '10020', tgl_penyelesaian: ts('2026-11-18', '10:00:00'), tgl_pajak_selesai: ts('2026-11-17', '09:00:00'),
-      no_bukti: 'BM/SPCK/2611/0041', tgl_bukti: '2026-11-19', tgl_penyerahan: '2026-11-19',
+      no_bukti: 'BM/SPCK/2611/0041', tgl_bukti: '2026-11-19',
       dtl: [pjDtl(1, 'BP-NC-01', 2800000, 308000, 0, 0, null, 'Konsumsi rapat 40 orang'), pjDtl(2, 'BP-NC-01', 400000, 44000, 0, 0, null, 'Perlengkapan rapat')] }),
       '2026-11-13', '2026-11-14'),
     pj({ id: 6, um_pengajuan_id: 3, nik_pembuat: '11001', status: 'X', tgl_pj: '2026-11-18', user_batal: '11001', tgl_batal: ts('2026-11-19', '08:45:00'),
@@ -273,7 +273,7 @@
       total_dpp: 0, total_ppn: 0, total_meterai: 0, total_pph: 0, jumlah_akhir: 0, status: 'N', catatan_return: null, template_cetak_id: null,
       user_submit: null, tgl_submit: null, user_approve_kabag: null, tgl_approve_kabag: null, user_approve_verifikasi: null, tgl_approve_verifikasi: null,
       tgl_pajak_selesai: null, user_return: null, tgl_return: null, user_batal: null, tgl_batal: null,
-      cb_transaksi_id: null, no_bukti: null, tgl_bukti: null, tgl_penyerahan: null, tgl_sinkron_terakhir: null,
+      cb_transaksi_id: null, no_bukti: null, tgl_bukti: null, tgl_sinkron_terakhir: null,
       created_by: o.nik_pembuat || '11001', dtl: []
     };
     for (var k in o) d[k] = o[k];
@@ -289,7 +289,7 @@
       dtl: [fppDtl(1, 'JB04', 10000000, 1100000, 10000, 'Servis dan penggantian kompresor')] }), '2026-11-28', '2026-11-30'),
     // Contoh FPP milik Pengaju (11001): selesai (dana sudah dibayar, ada PPh), menunggu verifikasi, dan draft.
     submitted(fpp({ id: 3, no_fpp: 'FPP/SPCK/2026/11/0003', status: 'S', tgl_fpp: '2026-11-10', keterangan: 'Pembayaran sewa sound system dan panggung open house Cluster Nava',
-      template_cetak_id: 1, tgl_pajak_selesai: ts('2026-11-13', '10:00:00'), no_bukti: 'BK/SPCK/2611/0221', tgl_bukti: '2026-11-16', tgl_penyerahan: '2026-11-16',
+      template_cetak_id: 1, tgl_pajak_selesai: ts('2026-11-13', '10:00:00'), no_bukti: 'BK/SPCK/2611/0221', tgl_bukti: '2026-11-16',
       tgl_sinkron_terakhir: ts('2026-12-11', '08:00:00'),
       dtl: [(function () { var l = fppDtl(1, 'JB04', 12000000, 1320000, 10000, 'Sewa sound system 2 hari'); l.pph = 240000; l.atas_nama = 'CV Gema Suara'; l.no_faktur = 'INV-2611-088'; return l; })(),
         (function () { var l = fppDtl(2, 'JB03', 2500000, 275000, 0, 'Konsumsi pengunjung open house'); l.atas_nama = 'Dapur Nusantara'; l.no_faktur = 'INV-2611-102'; return l; })()] }),
@@ -308,7 +308,7 @@
     jumlah: 12000000, keperluan: 'Uang muka pelunasan vendor sirkus & aktivasi Event JFFF 2026',
     dtl: [dtlEV('BA-JFFF-02', 12000000, 'Pelunasan termin akhir vendor aktivasi')] }), '2026-11-30'));
   // Jatuh tempo baru terisi saat Finance menyerahkan dana: UM yang belum diserahkan tidak punya jatuh tempo.
-  umList.forEach(function (d) { if (!d.tgl_penyerahan) d.tgl_jatuh_tempo = null; });
+  umList.forEach(function (d) { if (!d.tgl_bukti || d.status === 'K0') d.tgl_jatuh_tempo = null; });
 
   // Contoh FPP jenis Event (alokasi event) dan FPP Budget Menyusul (baris memakai jenis biaya; item budget dilengkapi kemudian).
   (function () {
@@ -326,11 +326,11 @@
         dtl: [ev(1, 'BA-BZR-01', 8000000, 880000, 'Pelunasan dekor area tenant', 'CV Dekorindo Kreasi')] }), '2026-11-25', '2026-11-26'),
       submitted(fpp({ id: 8, no_fpp: 'FPP/SPCK/2026/11/0008', status: 'S', jenis_fpp: 'BM', tgl_fpp: '2026-11-12',
         keterangan: 'Pembayaran darurat perbaikan genset kantor pemasaran (budget menyusul)', tgl_pajak_selesai: ts('2026-11-14', '10:00:00'),
-        no_bukti: 'BK/SPCK/2611/0230', tgl_bukti: '2026-11-17', tgl_penyerahan: '2026-11-17',
+        no_bukti: 'BK/SPCK/2611/0230', tgl_bukti: '2026-11-17',
         dtl: [bm(1, 'JB04', 6500000, 715000, 'Perbaikan genset dan ganti aki', 'CV Daya Teknik')] }), '2026-11-13', '2026-11-13'),
       submitted(fpp({ id: 9, no_fpp: 'FPP/SPCK/2026/11/0009', status: 'S', jenis_fpp: 'BM', tgl_fpp: '2026-11-05',
         keterangan: 'Pembayaran sewa kendaraan operasional mendadak (budget menyusul, sudah dilengkapi)', tgl_pajak_selesai: ts('2026-11-07', '10:00:00'),
-        no_bukti: 'BK/SPCK/2611/0198', tgl_bukti: '2026-11-09', tgl_penyerahan: '2026-11-09',
+        no_bukti: 'BK/SPCK/2611/0198', tgl_bukti: '2026-11-09',
         tgl_budget_lengkap: ts('2026-11-20', '09:00:00'), user_budget_lengkap: '11001',
         dtl: [(function () { var l = bm(1, 'JB02', 3000000, 330000, 'Sewa mobil 3 hari', 'PT Trans Sewa'); var b = budget.filter(function (x) { return x.no_budget_plan === 'BP-NC-02'; })[0];
           l.no_budget_plan = b.no_budget_plan; l.nm_item_budget = b.nm_item; return l; })()] }), '2026-11-06', '2026-11-06')
@@ -353,7 +353,7 @@
     jejak('UM', d, 'A');
     if (d.status === 'K' || d.status === 'S') {
       rw('UM', d.id, 'BK_DIBUAT', 'A', 'K0', 'KASBANK', ts(d.tgl_bukti, '09:30:00'), d.no_bukti, 'KASBANK');
-      rw('UM', d.id, 'PENYERAHAN', 'K0', 'K', 'KASBANK', ts(d.tgl_penyerahan, '13:00:00'), d.no_bukti, 'KASBANK');
+      rw('UM', d.id, 'PENYERAHAN', 'K0', 'K', 'KASBANK', ts(d.tgl_bukti, '13:00:00'), d.no_bukti, 'KASBANK');
     }
     if (d.status === 'RT') rw('UM', d.id, 'RETURN', 'A0', 'RT', '10010', ts('2026-11-21', '09:15:00'), d.catatan_return);
     if (d.status === 'X') rw('UM', d.id, 'BATAL', 'N', 'X', d.nik_pembuat, ts('2026-11-13', '08:30:00'));
@@ -366,7 +366,7 @@
     if (d.status === 'S' && d.jenis_penyelesaian !== 'JMU') {
       rw('PJ', d.id, 'PENYELESAIAN', 'P', 'K0', d.user_penyelesaian, d.tgl_penyelesaian, d.jenis_penyelesaian);
       rw('PJ', d.id, 'BK_DIBUAT', 'K0', 'K0', 'KASBANK', ts(d.tgl_bukti, '09:30:00'), d.no_bukti, 'KASBANK');
-      rw('PJ', d.id, 'PENYERAHAN', 'K0', 'S', 'KASBANK', ts(d.tgl_penyerahan, '13:00:00'), d.no_bukti, 'KASBANK');
+      rw('PJ', d.id, 'PENYERAHAN', 'K0', 'S', 'KASBANK', ts(d.tgl_bukti, '13:00:00'), d.no_bukti, 'KASBANK');
     }
     if (d.status === 'X') rw('PJ', d.id, 'BATAL', 'N', 'X', d.user_batal, d.tgl_batal);
   });
@@ -374,7 +374,7 @@
     jejak('FPP', d, d.cek_pajak === false ? 'K0' : 'P0');
     if (d.tgl_pajak_selesai) rw('FPP', d.id, 'PAJAK_SELESAI', 'P0', 'K0', 'PAJAK', d.tgl_pajak_selesai, null, 'PAJAK');
     if (d.no_bukti) rw('FPP', d.id, 'BK_DIBUAT', 'K0', 'K0', 'KASBANK', ts(d.tgl_bukti, '09:30:00'), d.no_bukti, 'KASBANK');
-    if (d.tgl_penyerahan) rw('FPP', d.id, 'PENYERAHAN', 'K0', 'S', 'KASBANK', ts(d.tgl_penyerahan, '13:00:00'), d.no_bukti, 'KASBANK');
+    if (d.status === 'S' && d.tgl_bukti) rw('FPP', d.id, 'PENYERAHAN', 'K0', 'S', 'KASBANK', ts(d.tgl_bukti, '13:00:00'), d.no_bukti, 'KASBANK');
     if (d.status === 'X') rw('FPP', d.id, 'BATAL', 'N', 'X', d.user_batal, d.tgl_batal, null, 'FPP');
     if (d.tgl_budget_lengkap) rw('FPP', d.id, 'LENGKAPI_BUDGET', d.status, d.status, d.user_budget_lengkap, d.tgl_budget_lengkap, d.dtl.map(function (l) { return l.nm_item_budget; }).join('; '), 'FPP');
   });
@@ -450,7 +450,7 @@
   var seq = { um: umList.length, pj: pjList.length, fpp: fppList.length, jmu: jmuList.length, riwayat: riwayat.length, outbox: outbox.length, usage: usage.length, cetakLog: cetakLog.length, perpanjangan: perpanjangan.length, umpr: 1 };
 
   return {
-    versi: 5,
+    versi: 6,
     today: TODAY,
     peranUser: { Pengaju: '11001', Kabag: '10010', Verifikator: '10020', Admin: '10030' },
     db: {
