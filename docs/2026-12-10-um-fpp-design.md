@@ -79,7 +79,7 @@ Sudah diputuskan sebelumnya:
 
 | Peran | Tugas |
 |---|---|
-| **Pengaju** | Membuat, mengubah, dan membatalkan UM / PJ / FPP; perpanjangan; melihat progres; mencetak |
+| **Pengaju** | Membuat dan mengubah UM / PJ / FPP, membatalkan UM / FPP (PJ tidak bisa dibatalkan); perpanjangan; melihat progres; mencetak |
 | **Kabag** | Approve / Return pengajuan UM, PJ, FPP |
 | **Verifikator** (Finance) | Approve / Return verifikasi dokumen; menentukan Cek Pajak FPP; memproses penyelesaian PJ (BK/BM/JMU); mencetak JMU |
 | **Admin UM** | Master hak approve, limit outstanding, user departemen, jenis biaya, template cetak, ubah kepemilikan; melihat counter penomoran dan antrian sinkronisasi |
@@ -146,7 +146,6 @@ Posting GL (Kasbank Entry Accounting / Posting GL) **bukan status** dan tidak di
 | `K0` | Menunggu Kasbank (BK atau BM) |
 | `S` | Selesai: BK/BM sudah diserahkan, atau JMU sudah dibuat |
 | `RT` | Dikembalikan |
-| `X` | Batal (pengaju, dari `N`/`A0`/`RT`; UM kembali outstanding) |
 
 Return oleh Verifikator masih boleh di `P0`/`P` selama Kasbank belum membuat bukti. Saat itu baris `cb_transaksi` di-nonaktifkan (`fg_aktif='N'`).
 
@@ -498,12 +497,13 @@ Dihapus dari sistem lama:
 14. UM, PJ, dan FPP berjenis Event menarik budget event dari `bm_allocation`, `bm_budget_allocation`, `bm_allocation_unit`.
 
 **Diputuskan pemilik (2026-12-18):**
-15. PJ disimpan terpisah dari pengajuan: `um_pertanggungjawaban` (header) dan `um_pertanggungjawaban_dtl` (rincian). Di portal v1 header PJ berupa kolom `*_pengembalian` di `um_trx_um` dan rinciannya di `um_dtl_um`. Alasan: status, approver, bukti BK/BM PJ berbeda dari pencairan UM, dan PJ yang dibatalkan tetap tersimpan (maks. 1 PJ aktif per UM).
+15. PJ disimpan terpisah dari pengajuan: `um_pertanggungjawaban` (header) dan `um_pertanggungjawaban_dtl` (rincian). Di portal v1 header PJ berupa kolom `*_pengembalian` di `um_trx_um` dan rinciannya di `um_dtl_um`. Alasan: status, approver, bukti BK/BM PJ berbeda dari pencairan UM, dan relasinya 1 UM = 1 PJ.
 16. Kolom waktu memakai `timestamp` tanpa zona (bukan `timestamptz`). Zona waktu aplikasi (`APP_TIMEZONE`) dan koneksi database dikunci ke `Asia/Jakarta`.
 17. `nik_pembuat` (yang meng-entry) dan `nik_pemohon` ("Diminta oleh") tetap dua kolom di `um_pengajuan`, `um_pertanggungjawaban` dan `fpp_permohonan`, walau saat ini isinya selalu sama, supaya fitur "UM untuk orang lain" seperti portal v1 (`nik_pengaju` / `no_induk_request`) bisa dibuka lagi tanpa ubah skema.
 18. `tgl_posting_gl` dihapus dari `um_pengajuan`, `um_pertanggungjawaban`, `fpp_permohonan`; tracker UM/FPP berakhir di "Dana Diserahkan". Tetap ada di `um_jmu`.
 19. `tgl_penyerahan` dihapus dari `um_pengajuan`, `um_pertanggungjawaban`, `fpp_permohonan`: tanggal penyerahan dana sama dengan `tgl_bukti`, dan yang diakui adalah `tgl_bukti` (jatuh tempo, umur UM, filter laporan).
 20. `um_pengajuan_pr.nm_vendor` dihapus (vendor belum diketahui saat PR). `um_pengajuan_dtl.no_coa` dihapus: COA diambil dari item budget saat PJ; jurnal pengajuan memakai COA_UMK.
+21. PJ tidak punya status Batal (`X`). Satu UM hanya punya satu PJ (`um_pertanggungjawaban.um_pengajuan_id` unique). Kesalahan di PJ diselesaikan dengan Return (RT), diperbaiki, lalu proses PJ dilanjutkan.
 
 **Keputusan saya untuk poin 13–14 (bisa dikoreksi):**
 - Budget Menyusul FPP dilengkapi oleh pemilik dokumen (bukan Finance) kapan saja setelah diajukan sampai selesai; sekali dilengkapi tidak bisa diubah di prototype.
@@ -516,7 +516,7 @@ Dihapus dari sistem lama:
 - Posting GL tidak dicatat di dokumen UM/PJ/FPP (hanya `um_jmu.tgl_posting_gl`).
 - Tabel pendukung dibuat per awalan. Nomor diberikan saat simpan pertama. PJ memakai nomor UM.
 - Limit outstanding diblokir, dihitung atas pemohon.
-- Pengaju bisa membatalkan dari `N`/`A0`/`RT`. Verifikator bisa Return selama Kasbank belum membuat bukti.
+- Pengaju bisa membatalkan UM/FPP dari `N`/`A0`/`RT`. PJ tidak bisa dibatalkan: bila ada kesalahan, PJ di-Return (RT), diperbaiki, lalu diajukan lagi. Verifikator bisa Return selama Kasbank belum membuat bukti.
 - Ubah Kepemilikan mengganti pemohon dan pembuat untuk dokumen yang belum `S`/`X`, dicatat di riwayat.
 
 **Perlu konfirmasi pihak lain (tidak menghalangi prototype):**

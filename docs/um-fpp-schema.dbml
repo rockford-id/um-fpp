@@ -9,7 +9,7 @@
 //   um_pengajuan          : N, A0 (Kabag), A1 (Verifikasi), A (terverifikasi), K0 (BK dibuat),
 //                           K (dana diserahkan = outstanding), S (PJ selesai), RT (Return), X (Batal)
 //   um_pertanggungjawaban : N, A0, A1, P0 (menunggu Pajak), P (pajak selesai), K0 (menunggu BK/BM),
-//                           S (selesai), RT, X
+//                           S (selesai), RT — PJ tidak bisa dibatalkan; RT diperbaiki lalu diajukan lagi
 //   fpp_permohonan        : N, A0, A1, P0, K0, S, RT, X
 // Lihat docs/2026-12-10-um-fpp-design.md §6
 // =====================================================================
@@ -122,7 +122,7 @@ Table um_perpanjangan {
 
 Table um_pertanggungjawaban {
   id bigserial [pk]
-  um_pengajuan_id bigint [not null, ref: > um_pengajuan.id, note: 'maks. 1 PJ aktif per UM: unique partial index WHERE status <> X']
+  um_pengajuan_id bigint [not null, unique, ref: - um_pengajuan.id, note: '1 UM = 1 PJ (tidak ada Batal)']
   nik_pembuat varchar(20) [not null, note: 'diisi dari UM; berubah lewat Ubah Kepemilikan']
   nik_pemohon varchar(20) [not null, note: 'diisi dari UM; berubah lewat Ubah Kepemilikan']
   nik_approver varchar(20) [not null]
@@ -150,8 +150,6 @@ Table um_pertanggungjawaban {
   tgl_penyelesaian timestamp
   user_return varchar(20)
   tgl_return timestamp
-  user_batal varchar(20)
-  tgl_batal timestamp
 
   cb_transaksi_id bigint [note: 'websa cb_transaksi.transaksi_id (PENGEMBALIAN)']
   no_bukti varchar(30) [note: 'BK/BM penyelesaian']

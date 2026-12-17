@@ -236,7 +236,6 @@
     h += '<a class="ds-btn ds-btn-secondary" href="pj.html"><i class="bi bi-arrow-left"></i><span>Kembali</span></a>';
     if (ed) h += '<button type="button" class="ds-btn ds-btn-secondary" data-act="simpan"><i class="bi bi-save"></i><span>Simpan</span></button>' +
       '<button type="button" class="ds-btn ds-btn-primary" data-act="ajukan"><i class="bi bi-send"></i><span>Ajukan</span></button>';
-    if (S.id && pengaju && pemilik && ['N', 'A0', 'RT'].indexOf(S.status) >= 0) h += '<button type="button" class="ds-btn ds-btn-danger" data-act="batal"><i class="bi bi-x-circle"></i><span>Batal</span></button>';
     if (S.id && ['N', 'X'].indexOf(S.status) < 0) h += '<a class="ds-btn ds-btn-secondary" href="../cetak/um-pj.html?id=' + S.id + '"><i class="bi bi-printer"></i><span>Cetak</span></a>';
     $('aksi').innerHTML = h;
   }
@@ -284,14 +283,6 @@
     UI.hasil(a, 'PJ ' + S.no_um + ' diajukan ke Kabag.');
     render();
   }
-  function batal() {
-    Portal.confirm({ title: 'Batalkan PJ?', message: 'PJ untuk ' + S.no_um + ' akan dibatalkan dan UM dapat dipertanggungjawabkan ulang.', variant: 'danger' }).then(function (ok) {
-      if (!ok) return;
-      var a = Proto.aksi('PJ', S.id, 'BATAL', { statusDiharapkan: S.status });
-      UI.hasil(a, 'PJ dibatalkan.');
-      render();
-    });
-  }
 
   // ---------- event ----------
   document.addEventListener('change', function (e) {
@@ -312,7 +303,6 @@
     var a = b.getAttribute('data-act');
     if (a === 'simpan') { simpan(); render(); }
     else if (a === 'ajukan') ajukan();
-    else if (a === 'batal') batal();
     else if (a === 'tambahBaris') { kumpulkan(); S.dtl.push(barisKosong()); render(); }
     else if (a === 'hapusBaris') { kumpulkan(); S.dtl.splice(+b.getAttribute('data-i'), 1); render(); }
   });

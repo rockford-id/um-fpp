@@ -531,7 +531,7 @@
     if (!doc) {
       doc = { id: nextId(d, 'pj'), jenis_penyelesaian: null, status: 'N', catatan_return: null, template_cetak_id: null, created_at: now, created_by: u.nik };
       ['user_submit', 'tgl_submit', 'user_approve_kabag', 'tgl_approve_kabag', 'user_approve_verifikasi', 'tgl_approve_verifikasi', 'tgl_pajak_selesai', 'user_penyelesaian',
-        'tgl_penyelesaian', 'user_return', 'tgl_return', 'user_batal', 'tgl_batal', 'cb_transaksi_id', 'no_bukti', 'tgl_bukti', 'um_jmu_id',
+        'tgl_penyelesaian', 'user_return', 'tgl_return', 'cb_transaksi_id', 'no_bukti', 'tgl_bukti', 'um_jmu_id',
         'tgl_sinkron_terakhir'].forEach(function (k) { doc[k] = null; });
       d.pj.push(doc);
     }
@@ -821,10 +821,7 @@
           } }
       ],
       RETURN: returnRules('PJ'),
-      BATAL: { dari: ['N', 'A0', 'RT'], ke: 'X', peran: ['Pengaju'], pemilik: true, kolom: 'batal',
-        efek: function (doc, o, ctx) {
-          if (ctx.hapusUsage('UM', 'PJUM', doc.no_um)) ctx.outbox('PJ', doc, 'BM', 'BUDGET_PJUM', { aksi: 'HAPUS', doc_app: 'UM', doc_type: 'PJUM', doc_no: doc.no_um });
-        } },
+      // PJ tidak bisa dibatalkan (1 UM = 1 PJ): kesalahan diselesaikan lewat Return lalu diajukan lagi.
       SIM_PAJAK: pajakRule('P', 'PJ'),
       PROSES_PENYELESAIAN: { dari: ['P'], peran: ['Verifikator'], kolom: 'penyelesaian', riwayat: 'PENYELESAIAN',
         ke: function (doc) { return hitungPJ(doc).penyelesaian === 'JMU' ? 'S' : 'K0'; },

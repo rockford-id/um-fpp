@@ -312,16 +312,15 @@ test('Return Verifikator ditolak setelah bukti dibuat; sebelum bukti di P0/P men
   assert.equal(getPJ(q).tgl_pajak_selesai, null);
 });
 
-test('PJ: hanya UM K, maksimal satu PJ aktif; Batal tidak mengubah UM', () => {
+test('PJ: hanya UM K, 1 UM = 1 PJ, PJ tidak bisa dibatalkan', () => {
   P.setPeran('Pengaju');
   assert.equal(P.simpanPJ({ um_pengajuan_id: 1, dtl: [baris({ dpp: 1000 })] }).ok, false); // UM 1 berstatus A0
   const umId = umK(3_000_000);
   const a = P.simpanPJ({ um_pengajuan_id: umId }); assert.ok(a.ok, a.errors.join());
   assert.equal(getPJ(a.id).dtl[0].dpp, 3_000_000); // default dari pengajuan NP
   const b = P.simpanPJ({ um_pengajuan_id: umId }); assert.equal(b.ok, false); assert.match(b.errors.join(), /PJ aktif/);
-  assert.ok(P.aksi('PJ', a.id, 'BATAL').ok);
-  assert.equal(getPJ(a.id).status, 'X'); assert.equal(P.db().um.find((u) => u.id === umId).status, 'K');
-  assert.ok(P.simpanPJ({ um_pengajuan_id: umId }).ok, 'setelah X boleh buat lagi');
+  assert.equal(P.aksi('PJ', a.id, 'BATAL').ok, false);
+  assert.equal(getPJ(a.id).status, 'N'); assert.equal(P.db().um.find((u) => u.id === umId).status, 'K');
 });
 
 test('PJ jenis PB menarik baris dari data_pr; BM wajib item budget dan menulis PJUM saat diajukan', () => {
@@ -572,15 +571,13 @@ test('ubah kepemilikan: user baru harus anggota unit & departemen dokumen', () =
   assert.ok(P.ubahKepemilikan('UM', 1, '10020', 'pindah').ok);
 });
 
-test('UM belum PJ: K tanpa PJ non-X (PJ N/RT ikut menghapus dari daftar)', () => {
+test('UM belum PJ: K tanpa PJ (PJ N/RT ikut menghapus dari daftar)', () => {
   const ids = () => P.umBelumPJ().map((u) => u.id);
   assert.deepEqual(ids().sort((a, b) => a - b), [3, 4, 10]); // 7, 8 punya PJ; 9 S
   const umId = umK(1_000_000);
   assert.ok(ids().includes(umId));
   const s = P.simpanPJ({ um_pengajuan_id: umId }); assert.ok(s.ok);
   assert.ok(!ids().includes(umId), 'PJ draft N');
-  assert.ok(P.aksi('PJ', s.id, 'BATAL').ok);
-  assert.ok(ids().includes(umId), 'PJ X tidak dihitung');
 });
 
 test('PJ dari UM Pembelian: baris merujuk um_pengajuan_pr_id dan COA dari baris PR', () => {

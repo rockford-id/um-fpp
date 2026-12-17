@@ -242,9 +242,7 @@
       user_penyelesaian: '10020', tgl_penyelesaian: ts('2026-11-18', '10:00:00'), tgl_pajak_selesai: ts('2026-11-17', '09:00:00'),
       no_bukti: 'BM/SPCK/2611/0041', tgl_bukti: '2026-11-19',
       dtl: [pjDtl(1, 'BP-NC-01', 2800000, 308000, 0, 0, null, 'Konsumsi rapat 40 orang'), pjDtl(2, 'BP-NC-01', 400000, 44000, 0, 0, null, 'Perlengkapan rapat')] }),
-      '2026-11-13', '2026-11-14'),
-    pj({ id: 6, um_pengajuan_id: 3, nik_pembuat: '11001', status: 'X', tgl_pj: '2026-11-18', user_batal: '11001', tgl_batal: ts('2026-11-19', '08:45:00'),
-      dtl: [pjDtl(1, 'BP-NC-01', 9000000, 990000, 10000, 0, null, 'Cetak materi promosi (salah input, dibuat ulang)')] })
+      '2026-11-13', '2026-11-14')
   ];
 
   var jmuList = [{
@@ -368,7 +366,6 @@
       rw('PJ', d.id, 'BK_DIBUAT', 'K0', 'K0', 'KASBANK', ts(d.tgl_bukti, '09:30:00'), d.no_bukti, 'KASBANK');
       rw('PJ', d.id, 'PENYERAHAN', 'K0', 'S', 'KASBANK', ts(d.tgl_bukti, '13:00:00'), d.no_bukti, 'KASBANK');
     }
-    if (d.status === 'X') rw('PJ', d.id, 'BATAL', 'N', 'X', d.user_batal, d.tgl_batal);
   });
   fppList.forEach(function (d) {
     jejak('FPP', d, d.cek_pajak === false ? 'K0' : 'P0');
@@ -450,7 +447,7 @@
   var seq = { um: umList.length, pj: pjList.length, fpp: fppList.length, jmu: jmuList.length, riwayat: riwayat.length, outbox: outbox.length, usage: usage.length, cetakLog: cetakLog.length, perpanjangan: perpanjangan.length, umpr: 1 };
 
   return {
-    versi: 8,
+    versi: 9,
     today: TODAY,
     peranUser: { Pengaju: '11001', Kabag: '10010', Verifikator: '10020', Admin: '10030' },
     db: {
