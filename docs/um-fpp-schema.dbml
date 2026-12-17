@@ -2,7 +2,7 @@
 // UM & FPP — Portal v3 (PostgreSQL) · revisi 2 (2026-12-10)
 // Tempel di https://dbdiagram.io
 // Prefix: um_* = Uang Muka + PJ + JMU, fpp_* = Form Permohonan Pembayaran
-// Schema "ext" = tabel milik sistem lain (hanya referensi, DB berbeda)
+// Tabel milik sistem lain (t_sub_unit, cb_*, aj_*, bm_*, SIPP) tidak dimuat di sini: lihat dokumen desain
 // Uang numeric(18,2) · kurs numeric(18,6) · waktu timestamptz
 //
 // STATUS (varchar(2)) — huruf = tahap, angka = menunggu langkah ke-n, huruf saja = tahap selesai
@@ -98,7 +98,7 @@ Table um_pengajuan_pr {
   id bigserial [pk]
   um_pengajuan_id bigint [not null, ref: > um_pengajuan.id]
   sumber varchar(5) [not null, note: 'SIPP / SPK']
-  no_pr varchar(50) [not null, note: 'No PR / No SPK']
+  no_pr varchar(50) [not null, note: 'No PR / No SPK dari SIPP']
   tgl_pr date
   nm_vendor varchar(150)
   jumlah numeric(18,2) [not null]
@@ -157,7 +157,7 @@ Table um_pertanggungjawaban {
   user_batal varchar(20)
   tgl_batal timestamptz
 
-  cb_transaksi_id bigint [note: 'PENGEMBALIAN']
+  cb_transaksi_id bigint [note: 'websa cb_transaksi.transaksi_id (PENGEMBALIAN)']
   no_bukti varchar(30) [note: 'BK/BM penyelesaian']
   tgl_bukti date
   tgl_penyerahan date
@@ -181,7 +181,7 @@ Table um_pertanggungjawaban_dtl {
   um_pertanggungjawaban_id bigint [not null, ref: > um_pertanggungjawaban.id]
   urutan smallint [not null]
   no_budget_plan uuid [note: 'wajib bila fg_budget_monitoring = Y dan jenis_um NP/BM']
-  budget_allocation_id uuid
+  budget_allocation_id uuid [note: 'bm_budget_allocation (Event)']
   nm_item_budget varchar(250)
   um_pengajuan_pr_id bigint [ref: > um_pengajuan_pr.id, note: 'baris yang ditarik dari PR (jenis_um = PB)']
   kd_jenis_biaya varchar(20) [note: 'unit tanpa budget monitoring / Capex']
@@ -208,7 +208,7 @@ Table um_jmu {
   kd_mata_uang varchar(5) [not null, default: 'IDR']
   kurs numeric(18,6) [not null, default: 1, note: 'kurs UM']
   keterangan text
-  aj_voucher_id bigint [note: 'voucher Auto Journal jalur GL']
+  aj_voucher_id bigint [note: 'aj_voucher.voucher_id (Auto Journal, jalur GL)']
   no_bukti_gl varchar(30) [note: 'ditulis balik oleh job GL Auto Journal']
   tgl_posting_gl date
   template_cetak_id bigint
@@ -419,7 +419,7 @@ Table fpp_permohonan {
   user_batal varchar(20)
   tgl_batal timestamptz
 
-  cb_transaksi_id bigint
+  cb_transaksi_id bigint [note: 'websa cb_transaksi.transaksi_id']
   no_bukti varchar(30)
   tgl_bukti date
   tgl_penyerahan date
@@ -443,7 +443,7 @@ Table fpp_permohonan_dtl {
   fpp_permohonan_id bigint [not null, ref: > fpp_permohonan.id]
   urutan smallint [not null]
   no_budget_plan uuid [note: 'wajib bila fg_budget_monitoring = Y (Capex/Umum)']
-  budget_allocation_id uuid [note: 'Event']
+  budget_allocation_id uuid [note: 'bm_budget_allocation (Event)']
   nm_item_budget varchar(250)
   kd_jenis_biaya varchar(20)
   no_coa varchar(30) [not null]
@@ -565,130 +565,3 @@ Table fpp_outbox {
 }
 
 Ref: fpp_permohonan.template_cetak_id > fpp_template_cetak.id
-
-// ---------------------------------------------------------------------
-// EKSTERNAL — milik sistem lain, DB berbeda (hanya kolom yang relevan)
-// ---------------------------------------------------------------------
-
-Table ext.t_sub_unit {
-  kd_unit varchar(10) [pk]
-  nama varchar(150)
-  fg_budget_monitoring char(1) [note: 'Y: pemilihan budget berlaku di UM/PJ/FPP · N: tidak']
-  Note: 'websa'
-}
-
-Table ext.cb_transaksi {
-  transaksi_id bigint [pk]
-  no_transaksi varchar(50) [note: 'voucher_key = id dokumen UM/PJ/FPP']
-  no_reff varchar(50) [note: 'voucher_no = no UM / FPP']
-  source varchar(20) [note: 'UM / FPP']
-  logic_1 varchar(20) [note: 'PENGAJUAN / PENGEMBALIAN / FPP']
-  valid_transaksi char(1) [note: 'N menunggu Pajak · Y siap Kasbank']
-  jumlah_akhir numeric(18,2)
-  kd_mata_uang varchar(5)
-  fg_aktif char(1)
-  Note: 'websa. Ditulis job Auto Journal dari aj_*; UM/FPP hanya membaca (cadangan status)'
-}
-
-Table ext.cb_mst_jurnal_transaksi {
-  rowid bigint [pk]
-  mst_jurnal_id varchar(30)
-  transaksi_id bigint
-  Note: 'Link bukti <-> transaksi; dihapus saat bukti di-void'
-}
-
-Table ext.cb_mst_jurnal {
-  mst_jurnal_id varchar(30) [pk]
-  no_bukti varchar(30)
-  tgl_bukti date
-  tgl_penyerahan date
-  posting_gl char(1)
-  jurnal_id bigint
-  status_void char(1)
-  status_void_acc char(1)
-  Note: 'Header bukti BK/BM — dibaca job sinkron status'
-}
-
-Table ext.aj_voucher {
-  voucher_id bigint [pk]
-  voucher_param_id bigint [note: 'app/tipe: UM-UM, UM-PJUM, UM-JMU (GL), FPP-FPP']
-  voucher_no varchar(50)
-  voucher_key varchar(50)
-  kd_unit varchar(10)
-  Note: 'Fintegra (Auto Journal) — beserta aj_voucher_dtl, aj_voucher_dtl_pajak, aj_voucher_sl, aj_jurnal_hdr'
-}
-
-Table ext.bm_budget_plan {
-  budget_plan_id uuid [pk]
-  no_budget_plan uuid [note: 'ID tetap lintas revisi']
-  nm_budget varchar(250)
-  Note: 'Budget Monitoring'
-}
-
-Table ext.bm_allocation {
-  allocation_id uuid [pk]
-  no_allocation varchar(50)
-  nm_allocation varchar(100)
-  tipe char(1) [note: 'E: Event']
-  periode_start date [note: 'rentang pemakaian budget; tanggal dokumen harus di dalamnya']
-  periode_end date
-  event_start date
-  event_end date
-  status varchar(2) [note: 'N Baru · A Approved (hanya A yang bisa dipilih)']
-  kd_mst_unit varchar(50) [note: 'pemilik alokasi']
-  Note: 'Budget Monitoring — header alokasi budget event'
-}
-
-Table ext.bm_budget_allocation {
-  budget_allocation_id uuid [pk]
-  allocation_id uuid [ref: > ext.bm_allocation.allocation_id, note: 'bm_allocation tipe E (Event)']
-  no_budget_plan uuid
-  nm_budget_allocation varchar(100)
-  thn int
-  bln int
-  qty int
-  satuan varchar(50)
-  harga_satuan numeric(20,2)
-  harga_total numeric(20,2) [note: 'plan baris alokasi; sisa = harga_total - bm_budget_usage']
-  Note: 'Budget Monitoring — rincian alokasi; dipilih baris UM/PJ/FPP berjenis Event'
-}
-
-Table ext.bm_allocation_unit {
-  row_id int [pk]
-  allocation_id uuid [ref: > ext.bm_allocation.allocation_id]
-  kd_mst_unit varchar(50)
-  kd_unit_hrms varchar(50) [note: 'unit yang boleh memakai alokasi (dicocokkan dengan kd_unit dokumen)']
-  Note: 'Budget Monitoring — unit pengguna alokasi (boleh beda mst unit)'
-}
-
-Table ext.bm_budget_usage {
-  row_id int [pk]
-  no_budget_plan uuid
-  budget_allocation_id uuid
-  doc_app varchar(50) [note: 'UM / FPP']
-  doc_type varchar(50) [note: 'UM / PJUM / FPP']
-  doc_no varchar(50)
-  harga_total numeric(20,2)
-  Note: 'Realisasi budget. UM diganti PJUM saat PJ selesai (tidak dobel)'
-}
-
-Table ext.sipp_pr {
-  no_pr varchar(50) [pk]
-  sumber varchar(5) [note: 'SIPP / SPK']
-  tgl_pr date
-  nm_vendor varchar(150)
-  Note: 'PR/SPK dari SIPP (SQL Server) — struktur pasti menyusul'
-}
-
-Ref: um_pengajuan.kd_unit > ext.t_sub_unit.kd_unit
-Ref: fpp_permohonan.kd_unit > ext.t_sub_unit.kd_unit
-Ref: um_pengajuan.cb_transaksi_id > ext.cb_transaksi.transaksi_id
-Ref: um_pertanggungjawaban.cb_transaksi_id > ext.cb_transaksi.transaksi_id
-Ref: fpp_permohonan.cb_transaksi_id > ext.cb_transaksi.transaksi_id
-Ref: ext.cb_mst_jurnal_transaksi.transaksi_id > ext.cb_transaksi.transaksi_id
-Ref: ext.cb_mst_jurnal_transaksi.mst_jurnal_id > ext.cb_mst_jurnal.mst_jurnal_id
-Ref: um_jmu.aj_voucher_id > ext.aj_voucher.voucher_id
-Ref: um_pengajuan_dtl.budget_allocation_id > ext.bm_budget_allocation.budget_allocation_id
-Ref: um_pertanggungjawaban_dtl.budget_allocation_id > ext.bm_budget_allocation.budget_allocation_id
-Ref: fpp_permohonan_dtl.budget_allocation_id > ext.bm_budget_allocation.budget_allocation_id
-Ref: um_pengajuan_pr.no_pr > ext.sipp_pr.no_pr
