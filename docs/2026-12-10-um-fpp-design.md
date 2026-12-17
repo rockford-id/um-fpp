@@ -499,6 +499,8 @@ Dihapus dari sistem lama:
 
 **Diputuskan pemilik (2026-12-18):**
 15. PJ disimpan terpisah dari pengajuan: `um_pertanggungjawaban` (header) dan `um_pertanggungjawaban_dtl` (rincian). Di portal v1 header PJ berupa kolom `*_pengembalian` di `um_trx_um` dan rinciannya di `um_dtl_um`. Alasan: status, approver, bukti BK/BM PJ berbeda dari pencairan UM, dan PJ yang dibatalkan tetap tersimpan (maks. 1 PJ aktif per UM).
+16. Kolom waktu memakai `timestamp` tanpa zona (bukan `timestamptz`). Zona waktu aplikasi (`APP_TIMEZONE`) dan koneksi database dikunci ke `Asia/Jakarta`.
+17. `nik_pembuat` (yang meng-entry) dan `nik_pemohon` ("Diminta oleh") tetap dua kolom di `um_pengajuan`, `um_pertanggungjawaban` dan `fpp_permohonan`, walau saat ini isinya selalu sama, supaya fitur "UM untuk orang lain" seperti portal v1 (`nik_pengaju` / `no_induk_request`) bisa dibuka lagi tanpa ubah skema.
 
 **Keputusan saya untuk poin 13–14 (bisa dikoreksi):**
 - Budget Menyusul FPP dilengkapi oleh pemilik dokumen (bukan Finance) kapan saja setelah diajukan sampai selesai; sekali dilengkapi tidak bisa diubah di prototype.
