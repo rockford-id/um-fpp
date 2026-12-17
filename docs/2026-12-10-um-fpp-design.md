@@ -82,7 +82,7 @@ Sudah diputuskan sebelumnya:
 | **Pengaju** | Membuat dan mengubah UM / PJ / FPP, membatalkan UM / FPP (PJ tidak bisa dibatalkan); perpanjangan; melihat progres; mencetak |
 | **Kabag** | Approve / Return pengajuan UM, PJ, FPP |
 | **Verifikator** (Finance) | Approve / Return verifikasi dokumen; menentukan Cek Pajak FPP; memproses penyelesaian PJ (BK/BM/JMU); mencetak JMU |
-| **Admin UM** | Master hak approve, limit outstanding, user departemen, jenis biaya, template cetak, ubah kepemilikan; melihat counter penomoran |
+| **Admin UM** | Master hak approve, limit outstanding, user departemen, template cetak, ubah kepemilikan; melihat counter penomoran |
 | *(modul lain)* | Pajak, Kasbank, Accounting, Budget Monitoring, Auto Journal: disimulasikan di prototype |
 
 - Kabag ditentukan oleh `*_hak_approve` (unit + lokasi + departemen). Pengaju memilih satu approver, dan approver tidak melihat dokumen miliknya sendiri.
@@ -272,7 +272,7 @@ Isi cetakan mengikuti cetakan lama (§10). Varian kotak tanda tangan per departe
 **Berlaku hanya bila `t_sub_unit.fg_budget_monitoring = 'Y'`** untuk unit dokumen. Bila `N`:
 - semua pemilihan budget (pengajuan, PJ, FPP) disembunyikan dan tidak divalidasi;
 - jenis UM "Budget Menyusul" tidak ditampilkan;
-- COA baris diambil dari master jenis biaya (`*_jenis_biaya`).
+- COA baris dipilih user langsung dari master COA GL (akun biaya).
 
 **Jenis permintaan dana** (header UM, PJ, FPP), wajib diisi apa pun nilai flag-nya:
 
@@ -296,7 +296,7 @@ Isi cetakan mengikuti cetakan lama (§10). Varian kotak tanda tangan per departe
 | Jenis FPP | Saat entry | Setelah diajukan |
 |---|---|---|
 | **Budget** | Setiap baris wajib memilih item budget (sesuai jenis permintaan dana) | Usage FPP ditulis saat Ajukan |
-| **Budget Menyusul** | Baris memakai jenis biaya (COA dari `fpp_jenis_biaya`), tanpa item budget | Pemilik melengkapi item budget per baris (status A0 s/d S). Dicek seperti FPP Budget (jenis dana, budget event, sisa); usage FPP ditulis saat itu. COA baris tidak berubah |
+| **Budget Menyusul** | Baris memakai COA biaya yang dipilih dari master COA GL, tanpa item budget | Pemilik melengkapi item budget per baris (status A0 s/d S). Dicek seperti FPP Budget (jenis dana, budget event, sisa); usage FPP ditulis saat itu. COA baris tidak berubah |
 
 **Jenis UM** (khusus pengajuan UM):
 
@@ -315,7 +315,7 @@ Isi cetakan mengikuti cetakan lama (§10). Varian kotak tanda tangan per departe
 - FPP: usage `doc_type = 'FPP'` ditulis saat Ajukan dan dihapus saat `X`. FPP Budget Menyusul: usage ditulis saat item budget dilengkapi; bila dokumen dikembalikan lalu disimpan ulang, budget harus dilengkapi lagi.
 - Pemakaian budget ditulis langsung ke skema Budget Monitoring (§8.3).
 
-**COA baris** diambil dari item budget yang dipilih (`bm_item_non_capex_unit_dtl.no_coa`). Untuk Capex dan unit tanpa budget monitoring, COA diambil dari `*_jenis_biaya`. COA UM karyawan (COA_UMK) tetap dari `cb_mapping`.
+**COA baris** diambil dari item budget yang dipilih (`bm_item_non_capex_unit_dtl.no_coa`). Untuk Capex dan unit tanpa budget monitoring, COA dipilih user langsung dari master COA GL. COA UM karyawan (COA_UMK) tetap dari `cb_mapping`.
 
 ## 8. Integrasi: semua lewat Auto Journal (`aj_*`)
 
@@ -395,7 +395,7 @@ Jurnal JMU (jalur GL), seimbang:
 | Banyak flag Y/N | Status 2 karakter + user/tgl per tahap + riwayat |
 | Approve/Pending/Return massal tanpa alasan | Approve / Return per dokumen, alasan wajib |
 | Approver `approval_1..5` | Satu baris per approver |
-| Semua baris JMU memakai satu COA_BIAYA | COA per baris (dari item budget / jenis biaya) |
+| Semua baris JMU memakai satu COA_BIAYA | COA per baris (dari item budget / dipilih dari master COA GL) |
 | Outstanding hanya UM sejak 2022 | Semua UM outstanding |
 | Perpanjangan membuat baris UM baru | Riwayat `um_perpanjangan` |
 | SQL sambung string | Query binding |
@@ -433,7 +433,7 @@ prototype/
   laporan/pertanggungjawaban.html, laporan/transaksi.html, laporan/jmu.html, laporan/batal.html,
   laporan/saldo-bulanan.html, laporan/konsolidasi.html
   master/hak-approve.html, master/limit-outstanding.html, master/user-departemen.html,
-  master/jenis-biaya.html, master/template-cetak.html, master/penomoran.html (lihat saja),
+  master/template-cetak.html, master/penomoran.html (lihat saja),
   master/ubah-kepemilikan.html
 ```
 
@@ -503,6 +503,7 @@ Dihapus dari sistem lama:
 21. PJ tidak punya status Batal (`X`). Satu UM hanya punya satu PJ (`um_pertanggungjawaban.um_pengajuan_id` unique). Kesalahan di PJ diselesaikan dengan Return (RT), diperbaiki, lalu proses PJ dilanjutkan.
 22. Tidak ada `um_outbox` / `fpp_outbox`: integrasi ke Auto Journal dan Budget Monitoring memakai skema masing-masing yang sudah ditentukan, ditulis langsung. Layar Sinkronisasi dihapus.
 23. `um_user_departemen` diganti nama menjadi `um_fpp_user_departemen` dan dipakai bersama UM, PJ dan FPP (`wajib_proyek`, `boleh_natura`); `fpp_user_departemen` dihapus.
+24. `um_jenis_biaya` dan `fpp_jenis_biaya` dihapus (beserta `kd_jenis_biaya` di baris PJ/FPP). Baris tanpa item budget (unit non budget monitoring, Capex, FPP Budget Menyusul) memilih COA langsung dari master COA GL; hasilnya disimpan di `no_coa`.
 
 **Keputusan saya untuk poin 13–14 (bisa dikoreksi):**
 - Budget Menyusul FPP dilengkapi oleh pemilik dokumen (bukan Finance) kapan saja setelah diajukan sampai selesai; sekali dilengkapi tidak bisa diubah di prototype.

@@ -369,7 +369,7 @@
     var m = d.master, h;
     h = m.budget.filter(function (x) { return x.no_coa === no; })[0] || m.alokasi.filter(function (x) { return x.no_coa === no; })[0];
     if (h) return h.nm_item || h.nm_event;
-    h = m.jenisBiaya.filter(function (x) { return x.no_coa === no; })[0]; if (h) return h.nama;
+    h = (m.coa || []).filter(function (x) { return x.no_coa === no; })[0]; if (h) return h.nama;
     if (no === COA_UMK) return 'Uang Muka Karyawan';
     if (no === '2102.003') return 'Utang PPh Pasal 23';
     return pph ? 'Utang PPh' : no;
@@ -387,7 +387,7 @@
     else if (alo && (ae = cekAlokasi(d, alo, unit, doc.tgl_pengajuan || doc.tgl_pj || doc.tgl_fpp))) e.push(no + ': ' + ae);
     else if (!alo && plan.kd_unit !== unit) e.push(no + ': item budget bukan milik unit ini.');
   }
-  // Normalisasi baris PJ/FPP. Bila unit tanpa budget monitoring, referensi budget dibuang dan COA dari jenis biaya.
+  // Normalisasi baris PJ/FPP. Bila unit tanpa budget monitoring, referensi budget dibuang dan COA dipilih dari master COA GL.
   // PJ dari UM Pembelian: COA diambil dari baris PR (data_pr) milik PR yang dirujuk um_pengajuan_pr_id.
   function normBaris(d, l, fg, i, tipe, um) {
     var prRow = tipe === 'PJ' && um && um.jenis_um === 'PB' ? (um.pr || []).filter(function (p) { return p.id && p.id === l.um_pengajuan_pr_id; })[0] : null;
@@ -395,8 +395,7 @@
     var bp = fg === 'Y' ? (l.no_budget_plan || (a ? a.no_budget_plan : null)) : null;
     var b = bp && d.master.budget.filter(function (x) { return x.no_budget_plan === bp; })[0];
     var src = a || b || null;
-    var jb = l.kd_jenis_biaya && d.master.jenisBiaya.filter(function (x) { return x.kd_jenis_biaya === l.kd_jenis_biaya; })[0];
-    var coa = fg === 'Y' ? ((src && src.no_coa) || (jb && jb.no_coa) || l.no_coa || null) : ((jb && jb.no_coa) || l.no_coa || null);
+    var coa = fg === 'Y' ? ((src && src.no_coa) || l.no_coa || null) : (l.no_coa || null);
     if (prRow) {
       var coaPR = (prRow.data_pr || []).map(function (b) { return b.no_coa; }).filter(Boolean);
       coa = coaPR.indexOf(l.no_coa) >= 0 ? l.no_coa : (coaPR[0] || coa);
@@ -404,7 +403,7 @@
     var dpp = num(l.dpp === undefined ? 0 : l.dpp), ppn = num(l.ppn === undefined ? 0 : l.ppn), met = num(l.meterai === undefined ? 0 : l.meterai);
     var ok = typeof dpp === 'number' && typeof ppn === 'number' && typeof met === 'number';
     var r = { urutan: i + 1, no_budget_plan: bp || null, budget_allocation_id: fg === 'Y' ? (l.budget_allocation_id || null) : null,
-      nm_item_budget: src ? (src.nm_item || src.nm_event) : (fg === 'Y' ? l.nm_item_budget || null : null), kd_jenis_biaya: l.kd_jenis_biaya || null,
+      nm_item_budget: src ? (src.nm_item || src.nm_event) : (fg === 'Y' ? l.nm_item_budget || null : null),
       no_coa: coa, kd_proyek: l.kd_proyek || null, atas_nama: l.atas_nama || null,
       dpp: dpp, ppn: ppn, meterai: met, jumlah_akhir: ok ? rapi(dpp + ppn + met) : NaN,
       pph: 0, keterangan: l.keterangan || null };
@@ -419,11 +418,12 @@
     });
     if (typeof l.jumlah_akhir === 'number' && !isNaN(l.jumlah_akhir) && !(l.jumlah_akhir > 0)) e.push(no + ': jumlah (DPP + PPN + meterai) harus lebih dari 0.');
   }
-  // boleh = baris dengan COA bawaan (PR) tidak wajib memilih jenis biaya.
+  // boleh = baris dengan COA bawaan (PR) tidak wajib memilih COA. COA lain dipilih dari master COA GL.
   function cekCoaBaris(d, l, fg, no, e, boleh) {
-    if (l.kd_jenis_biaya && !d.master.jenisBiaya.some(function (x) { return x.kd_jenis_biaya === l.kd_jenis_biaya; })) { e.push(no + ': jenis biaya tidak ditemukan.'); return; }
-    if (fg !== 'Y' && !boleh && !l.kd_jenis_biaya) e.push(no + ': jenis biaya wajib dipilih.');
-    else if (!l.no_coa) e.push(no + ': COA tidak ditemukan; pilih item budget atau jenis biaya yang memiliki COA.');
+    if (!l.no_coa) { e.push(no + (fg !== 'Y' && !boleh ? ': COA wajib dipilih.' : ': COA tidak ditemukan; pilih item budget yang memiliki COA atau pilih COA.')); return; }
+    var dariBudget = fg === 'Y' && (l.no_budget_plan || l.budget_allocation_id);
+    if (!dariBudget && !boleh && !(d.master.coa || []).some(function (x) { return x.no_coa === l.no_coa; }) && !(d.master.budget.some(function (x) { return x.no_coa === l.no_coa; })))
+      e.push(no + ': COA ' + l.no_coa + ' tidak ada di master COA.');
   }
   // wajib_proyek ada di master user-departemen (um_fpp_user_departemen, sama untuk PJ dan FPP), per nik + unit + departemen.
   function wajibProyek(d, koleksi, nik, unit, dept) {
@@ -601,7 +601,7 @@
       var no = 'Baris ' + (i + 1);
       cekBarisNominal(l, mu, no, e);
       if (fg === 'Y' && m.jenis_fpp !== 'BM') cekItemBudget(d, l, m.jenis_permintaan_dana, m, no, e);
-      cekCoaBaris(d, l, m.jenis_fpp === 'BM' ? 'N' : fg, no, e, false); // Budget Menyusul: COA dari jenis biaya
+      cekCoaBaris(d, l, m.jenis_fpp === 'BM' ? 'N' : fg, no, e, false); // Budget Menyusul: COA dipilih dari master COA GL
       if (wp && !l.kd_proyek) e.push(no + ': proyek wajib diisi untuk departemen ' + namaDept(d, m.kd_departemen) + '.');
       if (m.natura && !l.nik_natura) e.push(no + ': karyawan penerima natura wajib dipilih.');
     });
@@ -650,7 +650,7 @@
       natura: !!pilih('natura', false), keterangan: pilih('keterangan', '') };
     if (fg !== 'Y') m.jenis_fpp = 'B';
     m.tgl_budget_lengkap = null; m.user_budget_lengkap = null; // disimpan ulang (N/RT): budget menyusul dilengkapi lagi setelah diajukan
-    // Budget Menyusul: baris tanpa item budget (COA dari jenis biaya); item budget dilengkapi kemudian lewat lengkapiBudgetFPP.
+    // Budget Menyusul: baris tanpa item budget (COA dipilih dari master COA GL); item budget dilengkapi kemudian lewat lengkapiBudgetFPP.
     m.dtl = (pilih('dtl', []) || []).map(function (l, i) { return normBaris(d, l, m.jenis_fpp === 'BM' ? 'N' : fg, i, 'FPP'); });
     var t = { dpp: 0, ppn: 0, met: 0, akhir: 0 };
     m.dtl.forEach(function (l) { t.dpp += l.dpp || 0; t.ppn += l.ppn || 0; t.met += l.meterai || 0; t.akhir += l.jumlah_akhir || 0; });
@@ -1078,11 +1078,10 @@
     hakApprove: { kunci: ['kd_unit', 'kd_lokasi', 'kd_departemen'], wajib: ['kd_unit', 'kd_lokasi', 'kd_departemen', 'nik_approver'], label: 'Hak approve' },
     limit: { kunci: ['kd_unit', 'kd_departemen', 'kd_mata_uang'], wajib: ['kd_unit', 'kd_mata_uang', 'maks_qty', 'maks_jumlah'], label: 'Limit outstanding' },
     userDepartemen: { kunci: ['nik', 'kd_unit', 'kd_departemen'], wajib: ['nik', 'kd_unit', 'kd_departemen'], label: 'User departemen' },
-    departemen: { kunci: ['kd_departemen'], wajib: ['kd_departemen', 'nama'], label: 'Departemen' },
-    jenisBiaya: { kunci: ['kd_jenis_biaya'], wajib: ['kd_jenis_biaya', 'nama', 'no_coa'], label: 'Jenis biaya' }
+    departemen: { kunci: ['kd_departemen'], wajib: ['kd_departemen', 'nama'], label: 'Departemen' }
   };
   var KOLOM = { kd_unit: 'Unit', kd_lokasi: 'Lokasi', kd_departemen: 'Departemen', nik_approver: 'Approver', kd_mata_uang: 'Mata uang', maks_qty: 'Maksimal jumlah UM',
-    maks_jumlah: 'Maksimal nominal', nik: 'User', nama: 'Nama', kd_jenis_biaya: 'Kode', no_coa: 'COA' };
+    maks_jumlah: 'Maksimal nominal', nik: 'User', nama: 'Nama', no_coa: 'COA' };
   function nilaiKunci(a, b, kunci) { return kunci.every(function (k) { return (a[k] || null) === (b[k] || null); }); }
   function validasiMaster(d, nama, r) {
     var e = [], M = MASTER[nama];
@@ -1092,7 +1091,7 @@
     var adaDept = function (k) { return !k || d.master.departemen.some(function (x) { return x.kd_departemen === k; }); };
     var adaNik = function (n) { return d.master.karyawan.some(function (x) { return x.nik === n; }); };
     if (r.kd_unit !== undefined && !adaUnit(r.kd_unit)) e.push('Unit ' + r.kd_unit + ' tidak dikenal.');
-    if (nama !== 'departemen' && nama !== 'jenisBiaya' && !adaDept(r.kd_departemen)) e.push('Departemen ' + r.kd_departemen + ' tidak dikenal.');
+    if (nama !== 'departemen' && !adaDept(r.kd_departemen)) e.push('Departemen ' + r.kd_departemen + ' tidak dikenal.');
     if (nama === 'hakApprove' && !adaNik(r.nik_approver)) e.push('Approver ' + r.nik_approver + ' tidak dikenal.');
     if (nama === 'userDepartemen' && !adaNik(r.nik)) e.push('NIK ' + r.nik + ' tidak dikenal.');
     if (nama === 'limit') {
@@ -1130,8 +1129,6 @@
     var d = load(), koleksi = d.master[nama];
     var i = koleksi.findIndex(function (x) { return nilaiKunci(x, kunci, M.kunci); });
     if (i < 0) return { ok: false, error: M.label + ' tidak ditemukan.' };
-    if (nama === 'jenisBiaya' && d.fpp.some(function (f) { return f.dtl.some(function (l) { return l.kd_jenis_biaya === kunci.kd_jenis_biaya; }); }))
-      return { ok: false, error: 'Jenis biaya ' + kunci.kd_jenis_biaya + ' sudah dipakai FPP; nonaktifkan saja.' };
     if (nama === 'departemen' && (d.um.some(function (u) { return u.kd_departemen === kunci.kd_departemen; }) || d.master.karyawan.some(function (k) { return k.kd_departemen === kunci.kd_departemen; })))
       return { ok: false, error: 'Departemen ' + kunci.kd_departemen + ' masih dipakai.' };
     koleksi.splice(i, 1); save();

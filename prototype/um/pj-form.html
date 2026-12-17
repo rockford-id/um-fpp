@@ -74,11 +74,10 @@
     return r.budget_allocation_id ? m.alokasi.filter(function (b) { return b.budget_allocation_id === r.budget_allocation_id; })[0]
       : m.budget.filter(function (b) { return b.no_budget_plan === r.no_budget_plan; })[0];
   }
-  function jenisBiaya(kd) { return Proto.db().master.jenisBiaya.filter(function (j) { return j.kd_jenis_biaya === kd; })[0] || null; }
   function coaBaris(l) {
     if (UMD && UMD.jenis_um === 'PB') return l.coa || ''; // UM Pembelian: COA dari baris PR
-    var b = S.fg === 'Y' ? budgetItem(l) : null, jb = jenisBiaya(l.jb);
-    return (b && b.no_coa) || (jb && jb.no_coa) || l.coa || '';
+    var b = S.fg === 'Y' ? budgetItem(l) : null;
+    return (b && b.no_coa) || l.jb || l.coa || ''; // l.jb = COA yang dipilih dari master COA GL
   }
   function barisKosong() {
     return { ref: '', jb: '', coa: '', proyek: '', atas: '', kw: '', tglkw: '', dpp: '', ppnOn: false, ppnVal: 0, met: '', ket: '', pph: 0, coaPph: '', prid: null };
@@ -90,7 +89,7 @@
     return { id: doc.id, um: doc.um_pengajuan_id, no_um: doc.no_um, status: doc.status, catatan_return: doc.catatan_return, fg: doc.fg_budget_monitoring,
       nik_pembuat: doc.nik_pembuat, nik_pemohon: doc.nik_pemohon, nik_approver: doc.nik_approver, kd_unit: doc.kd_unit, kd_departemen: doc.kd_departemen, tgl_pj: doc.tgl_pj,
       dtl: doc.dtl.map(function (l) {
-        return { ref: refStr(l), jb: l.kd_jenis_biaya || '', coa: l.no_coa || '', proyek: l.kd_proyek || '', atas: l.atas_nama || '', kw: l.no_kwitansi || '', tglkw: l.tgl_kwitansi || '',
+        return { ref: refStr(l), jb: l.no_coa || '', coa: l.no_coa || '', proyek: l.kd_proyek || '', atas: l.atas_nama || '', kw: l.no_kwitansi || '', tglkw: l.tgl_kwitansi || '',
           dpp: String(l.dpp), ppnOn: l.ppn > 0, ppnVal: l.ppn, met: l.meterai ? String(l.meterai) : '', ket: l.keterangan || '', pph: l.pph || 0, coaPph: l.coa_pph || '', prid: l.um_pengajuan_pr_id || null };
       }) };
   }
@@ -177,13 +176,13 @@
   function inp(cls, val, dis, tipe, extra) { return '<input type="' + (tipe || 'text') + '" class="ds-input ' + cls + '" value="' + E(val) + '"' + (extra || '') + dis + '>'; }
   function renderRincian(ed) {
     var dis = ed ? '' : ' disabled', pb = UMD.jenis_um === 'PB', fg = S.fg === 'Y', pph = STATUS_PPH.indexOf(S.status) >= 0, m = mu();
-    var items = fg ? daftarItem() : [], jbs = Proto.db().master.jenisBiaya.filter(function (j) { return j.aktif; }).map(function (j) { return [j.kd_jenis_biaya, j.kd_jenis_biaya + ' — ' + j.nama]; });
+    var items = fg ? daftarItem() : [], jbs = (Proto.db().master.coa || []).filter(function (j) { return j.aktif; }).map(function (j) { return [j.no_coa, j.no_coa + ' — ' + j.nama]; });
     var rows = S.dtl.map(function (l, i) {
       var b = fg ? budgetItem(l) : null, h;
       if (fg && pb) h = '<span>' + E(b ? (b.nm_item || b.nm_event) : '-') + '</span> <i class="bi bi-lock-fill proto-muted" title="Item terkunci dari PR"></i>';
       else if (fg) h = sel('dtl-ref', opts(items, l.ref, 'Pilih item budget'), dis);
-      else h = sel('dtl-jb', opts(jbs, l.jb, 'Pilih jenis biaya'), dis);
-      if (fg && !pb && b && !b.no_coa) h += sel('dtl-jb', opts(jbs, l.jb, 'Jenis biaya (COA)'), dis);
+      else h = sel('dtl-jb', opts(jbs, l.jb, 'Pilih COA'), dis);
+      if (fg && !pb && b && !b.no_coa) h += sel('dtl-jb', opts(jbs, l.jb, 'Pilih COA'), dis);
       return '<tr data-dtl="' + i + '"><td>' + (i + 1) + '</td><td class="col-item">' + h + '</td>' +
         '<td class="proto-mono" id="coa_' + i + '">' + E(coaBaris(l) || '-') + '</td>' +
         '<td>' + inp('dtl-proyek', l.proyek, dis) + '</td><td>' + inp('dtl-atas', l.atas, dis) + '</td><td>' + inp('dtl-kw', l.kw, dis) + '</td>' +
@@ -198,7 +197,7 @@
     }).join('');
     // wajib proyek dari um_user_departemen pembuat PJ pada unit + departemen (sama dengan validasi store)
     var wp = (Proto.db().master.userDepartemen || []).some(function (x) { return x.nik === S.nik_pembuat && x.kd_unit === S.kd_unit && x.kd_departemen === S.kd_departemen && x.wajib_proyek; });
-    var head = '<tr><th>#</th><th>' + (fg ? 'Item Budget' : 'Jenis Biaya') + '</th><th>COA</th><th>Proyek' + (wp ? ' <span class="ds-required">*</span>' : '') + '</th><th>Atas Nama</th><th>No Kwitansi</th><th>Tgl</th>' +
+    var head = '<tr><th>#</th><th>' + (fg ? 'Item Budget' : 'COA Biaya') + '</th><th>COA</th><th>Proyek' + (wp ? ' <span class="ds-required">*</span>' : '') + '</th><th>Atas Nama</th><th>No Kwitansi</th><th>Tgl</th>' +
       '<th class="proto-right">DPP</th><th>PPN</th><th class="proto-right">Meterai</th><th class="proto-right">Jumlah Akhir</th><th>Keterangan</th>' +
       (pph ? '<th class="proto-right">PPh</th><th>COA PPh</th>' : '') + '<th></th></tr>';
     $('bagianRincian').innerHTML = '<div class="ds-section-title"><i class="bi bi-list-check"></i> Rincian pemakaian</div>' +
@@ -261,7 +260,7 @@
     return { id: S.id || undefined, um_pengajuan_id: S.um, nik_approver: S.nik_approver, tgl_pj: S.tgl_pj,
       dtl: S.dtl.map(function (l) {
         var o = S.fg === 'Y' ? (refObj(l.ref) || {}) : {};
-        o.kd_jenis_biaya = l.jb || null; o.no_coa = l.coa || null; o.kd_proyek = l.proyek || null; o.atas_nama = l.atas || null; o.no_kwitansi = l.kw || null; o.tgl_kwitansi = l.tglkw || null;
+        o.no_coa = coaBaris(l) || null; o.kd_proyek = l.proyek || null; o.atas_nama = l.atas || null; o.no_kwitansi = l.kw || null; o.tgl_kwitansi = l.tglkw || null;
         o.dpp = angka(l.dpp); o.ppn = l.ppnVal; o.meterai = angka(l.met); o.keterangan = l.ket || null; o.um_pengajuan_pr_id = l.prid;
         return o;
       }) };

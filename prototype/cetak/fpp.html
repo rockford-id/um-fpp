@@ -41,11 +41,11 @@
   }
   function rincian(d, gaya) {
     var mu = d.kd_mata_uang, uang = function (v) { return E(UI.uang(v, mu)); };
-    var jb = Proto.db().master.jenisBiaya;
+    var coa = Proto.db().master.coa || [];
     return '<h2 class="proto-cetak-sub">Rincian pembayaran</h2>' + C.tabel([
       { h: 'No', f: function (l, i) { return i + 1; } },
-      { h: 'Item / Jenis biaya', f: function (l) {
-        var j = l.kd_jenis_biaya && jb.filter(function (x) { return x.kd_jenis_biaya === l.kd_jenis_biaya; })[0];
+      { h: 'Item budget / Akun', f: function (l) {
+        var j = !l.nm_item_budget && l.no_coa && coa.filter(function (x) { return x.no_coa === l.no_coa; })[0];
         return E(l.nm_item_budget || (j && j.nama) || '-');
       } },
       { h: 'Atas Nama', f: function (l) { return E(l.atas_nama || '-'); } },

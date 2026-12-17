@@ -176,7 +176,6 @@ Table um_pertanggungjawaban_dtl {
   budget_allocation_id uuid [note: 'bm_budget_allocation (Event)']
   nm_item_budget varchar(250)
   um_pengajuan_pr_id bigint [ref: > um_pengajuan_pr.id, note: 'baris yang ditarik dari PR (jenis_um = PB)']
-  kd_jenis_biaya varchar(20) [note: 'unit tanpa budget monitoring / Capex']
   no_coa varchar(30) [not null, note: 'dari item budget / PR / jenis biaya']
   kd_proyek varchar(20)
   atas_nama varchar(150)
@@ -272,16 +271,6 @@ Table um_fpp_user_departemen {
   }
   Note: 'Departemen tambahan di luar departemen HRMS — dipakai bersama UM, PJ dan FPP'
 }
-
-Table um_jenis_biaya {
-  kd_jenis_biaya varchar(20) [pk]
-  nama varchar(150) [not null]
-  no_coa varchar(30) [not null]
-  aktif boolean [not null, default: true]
-  Note: 'COA baris bila unit tanpa budget monitoring atau item Capex tanpa COA'
-}
-
-Ref: um_pertanggungjawaban_dtl.kd_jenis_biaya > um_jenis_biaya.kd_jenis_biaya
 
 Table um_limit_outstanding {
   id bigserial [pk]
@@ -414,7 +403,6 @@ Table fpp_permohonan_dtl {
   no_budget_plan uuid [note: 'wajib bila fg_budget_monitoring = Y (Capex/Umum)']
   budget_allocation_id uuid [note: 'bm_budget_allocation (Event)']
   nm_item_budget varchar(250)
-  kd_jenis_biaya varchar(20)
   no_coa varchar(30) [not null]
   kd_proyek varchar(20)
   atas_nama varchar(150)
@@ -455,15 +443,6 @@ Table fpp_hak_approve {
     (kd_unit, kd_lokasi, kd_departemen, nik_approver) [unique]
   }
 }
-
-Table fpp_jenis_biaya {
-  kd_jenis_biaya varchar(20) [pk]
-  nama varchar(150) [not null]
-  no_coa varchar(30) [not null]
-  aktif boolean [not null, default: true]
-}
-
-Ref: fpp_permohonan_dtl.kd_jenis_biaya > fpp_jenis_biaya.kd_jenis_biaya
 
 Table fpp_penomoran {
   kd_unit varchar(10) [not null]

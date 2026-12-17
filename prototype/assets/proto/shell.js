@@ -29,7 +29,6 @@
       { nama: 'Hak Approve', href: 'master/hak-approve.html', menu: 'master/hak-approve' },
       { nama: 'Limit Outstanding', href: 'master/limit-outstanding.html', menu: 'master/limit-outstanding' },
       { nama: 'User Departemen', href: 'master/user-departemen.html', menu: 'master/user-departemen' },
-      { nama: 'Jenis Biaya', href: 'master/jenis-biaya.html', menu: 'master/jenis-biaya' },
       { nama: 'Template Cetak', href: 'master/template-cetak.html', menu: 'master/template-cetak' },
       { nama: 'Penomoran', href: 'master/penomoran.html', menu: 'master/penomoran' },
       { nama: 'Ubah Kepemilikan', href: 'master/ubah-kepemilikan.html', menu: 'master/ubah-kepemilikan' },

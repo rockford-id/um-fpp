@@ -236,9 +236,9 @@
       return doc.jenis_um === 'BM' ? '<div class="proto-muted">Budget menyusul: dipilih saat Pertanggungjawaban.</div>' : '';
     }
     return '<div class="ds-section-title"><i class="bi bi-list-ul"></i> Rincian ' + (tipe === 'PJ' ? 'pemakaian' : 'pembayaran') + '</div>' + tabel([
-      { label: 'Item / Jenis biaya', render: function (l) {
-        var jb = l.kd_jenis_biaya && d.master.jenisBiaya.filter(function (x) { return x.kd_jenis_biaya === l.kd_jenis_biaya; })[0];
-        return esc(l.nm_item_budget || (jb && jb.nama) || l.keterangan || '-');
+      { label: 'Item budget / Akun', render: function (l) {
+        var c = !l.nm_item_budget && l.no_coa && (d.master.coa || []).filter(function (x) { return x.no_coa === l.no_coa; })[0];
+        return esc(l.nm_item_budget || (c && c.nama) || l.keterangan || '-');
       } },
       { label: 'COA', render: function (l) { return esc(l.no_coa || '-'); } },
       { label: 'Atas nama', render: function (l) { return esc(l.atas_nama || '-'); } },

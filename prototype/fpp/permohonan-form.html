@@ -88,10 +88,9 @@
     return r.budget_allocation_id ? m.alokasi.filter(function (b) { return b.budget_allocation_id === r.budget_allocation_id; })[0]
       : m.budget.filter(function (b) { return b.no_budget_plan === r.no_budget_plan; })[0];
   }
-  function jenisBiaya(kd) { return Proto.db().master.jenisBiaya.filter(function (j) { return j.kd_jenis_biaya === kd; })[0] || null; }
   function coaBaris(l) {
-    var b = pakaiBudget() ? budgetItem(l) : null, jb = jenisBiaya(l.jb);
-    return (b && b.no_coa) || (jb && jb.no_coa) || l.coa || '';
+    var b = pakaiBudget() ? budgetItem(l) : null;
+    return (b && b.no_coa) || l.jb || l.coa || ''; // l.jb = COA yang dipilih dari master COA GL
   }
   function barisKosong() {
     return { ref: '', jb: '', coa: '', proyek: '', atas: '', nofk: '', tglfk: '', nik: '', dpp: '', ppnOn: false, ppnVal: 0, met: '', ket: '', pph: 0, coaPph: '' };
@@ -104,7 +103,7 @@
       nik_pembuat: doc.nik_pembuat, nik_pemohon: doc.nik_pemohon, nik_approver: doc.nik_approver, kd_unit: doc.kd_unit, kd_departemen: doc.kd_departemen,
       tgl_fpp: doc.tgl_fpp, jenis_permintaan_dana: doc.jenis_permintaan_dana, kd_mata_uang: doc.kd_mata_uang, natura: !!doc.natura, keterangan: doc.keterangan || '',
       dtl: doc.dtl.map(function (l) {
-        return { ref: refStr(l), jb: l.kd_jenis_biaya || '', coa: l.no_coa || '', proyek: l.kd_proyek || '', atas: l.atas_nama || '', nofk: l.no_faktur || '', tglfk: l.tgl_faktur || '',
+        return { ref: refStr(l), jb: l.no_coa || '', coa: l.no_coa || '', proyek: l.kd_proyek || '', atas: l.atas_nama || '', nofk: l.no_faktur || '', tglfk: l.tgl_faktur || '',
           nik: l.nik_natura || '', dpp: String(l.dpp), ppnOn: l.ppn > 0, ppnVal: l.ppn, met: l.meterai ? String(l.meterai) : '', ket: l.keterangan || '', pph: l.pph || 0, coaPph: l.coa_pph || '' };
       }) };
   }
@@ -186,7 +185,7 @@
       field('Jenis Permintaan Dana', '<select class="ds-input" id="f_jdana"' + dis + '>' + opts(JENIS_DANA, S.jenis_permintaan_dana, 'Pilih jenis') + '</select>', true,
         S.jenis_permintaan_dana === 'EV' && S.fg === 'Y' ? 'Budget ditarik dari alokasi event Budget Monitoring.' : '') +
       (S.fg === 'Y' ? field('Jenis FPP', '<select class="ds-input" id="f_jfpp"' + dis + '>' + opts(JENIS_FPP, S.jenis_fpp) + '</select>', true,
-        S.jenis_fpp === 'BM' ? 'Item budget dilengkapi setelah FPP diajukan; baris memakai jenis biaya (COA).' : 'Setiap baris wajib memilih item budget.') : '') +
+        S.jenis_fpp === 'BM' ? 'Item budget dilengkapi setelah FPP diajukan; baris memakai COA biaya (dipilih dari master COA GL).' : 'Setiap baris wajib memilih item budget.') : '') +
       field('Mata Uang', '<select class="ds-input" id="f_mu"' + dis + '>' + opts(mus, S.kd_mata_uang) + '</select>', true, S.kd_mata_uang === 'IDR' ? 'IDR berupa bilangan bulat.' : 'Maksimal 2 desimal.') +
       (bolehNatura() || S.natura
         ? field('Natura', '<label class="proto-switch"><input type="checkbox" id="f_natura"' + (S.natura ? ' checked' : '') + dis + '><span>Pembayaran natura (pilih karyawan penerima per baris)</span></label>')
@@ -204,13 +203,13 @@
     var dis = ed ? '' : ' disabled', fg = pakaiBudget(), pph = STATUS_PPH.indexOf(S.status) >= 0, m = mu(), nat = S.natura;
     // kolom item budget menyusul: tampil untuk FPP Budget Menyusul yang sudah diajukan (pilih bila bisa dilengkapi, teks bila sudah)
     var kolMenyusul = menyusul() && S.id && S.status !== 'N', lk = bisaLengkapi();
-    var items = fg || kolMenyusul ? daftarItem() : [], jbs = Proto.db().master.jenisBiaya.filter(function (j) { return j.aktif; }).map(function (j) { return [j.kd_jenis_biaya, j.kd_jenis_biaya + ' — ' + j.nama]; });
+    var items = fg || kolMenyusul ? daftarItem() : [], jbs = (Proto.db().master.coa || []).filter(function (j) { return j.aktif; }).map(function (j) { return [j.no_coa, j.no_coa + ' — ' + j.nama]; });
     var kary = nat ? daftarKaryawan() : [];
     var rows = S.dtl.map(function (l, i) {
       var b = fg ? budgetItem(l) : null, h;
       if (fg) h = sel('dtl-ref', opts(items, l.ref, S.jenis_permintaan_dana ? 'Pilih item budget' : 'Pilih jenis permintaan dana dahulu'), dis);
-      else h = sel('dtl-jb', opts(jbs, l.jb, 'Pilih jenis biaya'), dis);
-      if (fg && b && !b.no_coa) h += sel('dtl-jb', opts(jbs, l.jb, 'Jenis biaya (COA)'), dis);
+      else h = sel('dtl-jb', opts(jbs, l.jb, 'Pilih COA'), dis);
+      if (fg && b && !b.no_coa) h += sel('dtl-jb', opts(jbs, l.jb, 'Pilih COA'), dis);
       var hm = '';
       if (kolMenyusul) {
         var bi = budgetItem(l);
@@ -232,7 +231,7 @@
     }).join('');
     // wajib proyek dari fpp_user_departemen pembuat pada unit + departemen dokumen (sama dengan validasi store)
     var wp = (Proto.db().master.userDepartemen || []).some(function (x) { return x.nik === S.nik_pembuat && x.kd_unit === S.kd_unit && x.kd_departemen === S.kd_departemen && x.wajib_proyek; });
-    var head = '<tr><th>#</th><th>' + (fg ? (S.jenis_permintaan_dana === 'EV' ? 'Budget Event (Alokasi BM)' : 'Item Budget') : 'Jenis Biaya') + '</th>' + (kolMenyusul ? '<th>Item Budget (menyusul)</th>' : '') + '<th>COA</th><th>Proyek' + (wp ? ' <span class="ds-required">*</span>' : '') + '</th><th>Atas Nama</th><th>No Faktur</th><th>Tgl Faktur</th>' +
+    var head = '<tr><th>#</th><th>' + (fg ? (S.jenis_permintaan_dana === 'EV' ? 'Budget Event (Alokasi BM)' : 'Item Budget') : 'COA Biaya') + '</th>' + (kolMenyusul ? '<th>Item Budget (menyusul)</th>' : '') + '<th>COA</th><th>Proyek' + (wp ? ' <span class="ds-required">*</span>' : '') + '</th><th>Atas Nama</th><th>No Faktur</th><th>Tgl Faktur</th>' +
       (nat ? '<th>NIK Natura</th>' : '') +
       '<th class="proto-right">DPP</th><th>PPN</th><th class="proto-right">Meterai</th><th class="proto-right">Jumlah Akhir</th><th>Keterangan</th>' +
       (pph ? '<th class="proto-right">PPh</th>' : '') + '<th></th></tr>';
@@ -298,7 +297,7 @@
       jenis_permintaan_dana: S.jenis_permintaan_dana, jenis_fpp: S.jenis_fpp, kd_mata_uang: S.kd_mata_uang, natura: S.natura, keterangan: S.keterangan,
       dtl: S.dtl.map(function (l) {
         var o = pakaiBudget() ? (refObj(l.ref) || {}) : {};
-        o.kd_jenis_biaya = l.jb || null; o.no_coa = l.coa || null; o.kd_proyek = l.proyek || null; o.atas_nama = l.atas || null; o.no_faktur = l.nofk || null; o.tgl_faktur = l.tglfk || null;
+        o.no_coa = coaBaris(l) || null; o.kd_proyek = l.proyek || null; o.atas_nama = l.atas || null; o.no_faktur = l.nofk || null; o.tgl_faktur = l.tglfk || null;
         o.nik_natura = S.natura ? (l.nik || null) : null;
         o.dpp = angka(l.dpp); o.ppn = l.ppnVal; o.meterai = angka(l.met); o.keterangan = l.ket || null;
         return o;

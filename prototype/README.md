@@ -13,7 +13,7 @@ Di header ada kontrol khusus prototype:
 
 - **Peran**: Pengaju, Kabag, Verifikator, Admin. Menu sidebar **tidak** difilter per peran (semua menu selalu tampil). Yang dibatasi adalah halaman dan aksinya: halaman Approval Kabag, Verifikasi, dan semua halaman Master (khusus Admin) menampilkan `ds-empty-state` (bukan error) bila peran aktif tidak sesuai, tombol aksi di form mengikuti peran, dan `store.js` menolak aksi dari peran yang salah (termasuk simpan/hapus master, ubah kepemilikan, dan ganti template aktif yang khusus Admin).
 - **Ganti peran otomatis (khusus demo)**: membuka Approval Kabag, Verifikasi Dokumen, atau halaman Master langsung mengganti peran ke Kabag / Verifikator / Admin (muncul toast), supaya data contohnya langsung terlihat. Bila peran diganti manual di header, halaman kembali menampilkan pesan khusus peran.
-- **Unit pakai Budget Monitoring** (`fg_budget_monitoring` Y/N). Bila N: pilihan budget disembunyikan, opsi jenis UM `BM` (Budget Menyusul) tidak tampil, dan COA diambil dari jenis biaya. Flag disalin ke dokumen saat dibuat, jadi dokumen yang sudah ada tetap memakai flag miliknya walau toggle diganti.
+- **Unit pakai Budget Monitoring** (`fg_budget_monitoring` Y/N). Bila N: pilihan budget disembunyikan, opsi jenis UM `BM` (Budget Menyusul) tidak tampil, dan COA dipilih dari master COA GL. Flag disalin ke dokumen saat dibuat, jadi dokumen yang sudah ada tetap memakai flag miliknya walau toggle diganti.
 - **Reset data**: mengembalikan seluruh data contoh awal.
 - Ikon bulan: ganti tema Light / Dark / Warm.
 
@@ -37,7 +37,7 @@ Struktur menu sidebar: **Uang Muka & FPP** (Pengajuan UM, Pertanggungjawaban UM,
 
 Form Pengajuan UM: Tgl = hari ini dan Diminta oleh = user login (tidak bisa dipilih); Jatuh Tempo kosong sampai Finance menyerahkan dana, lalu terisi otomatis dan hanya bisa diubah lewat Perpanjangan UM.
 
-Form FPP: Tgl dan Diminta oleh sama seperti UM. Jenis FPP **Budget** (baris wajib item budget) atau **Budget Menyusul** (baris memakai jenis biaya; setelah diajukan, pemilik melengkapi item budget lewat kolom *Item Budget (menyusul)* lalu **Simpan Budget**). Contoh: FPP 0008 (belum dilengkapi) dan 0009 (sudah).
+Form FPP: Tgl dan Diminta oleh sama seperti UM. Jenis FPP **Budget** (baris wajib item budget) atau **Budget Menyusul** (baris memakai COA biaya; setelah diajukan, pemilik melengkapi item budget lewat kolom *Item Budget (menyusul)* lalu **Simpan Budget**). Contoh: FPP 0008 (belum dilengkapi) dan 0009 (sudah).
 
 Jenis permintaan dana **Event** (UM, PJ, FPP) menarik budget event dari Alokasi Budget Budget Monitoring (`bm_allocation` tipe E → `bm_budget_allocation`, unit pengguna `bm_allocation_unit`): hanya alokasi approved, dalam periode, dan unit terdaftar. Lihat menu **Laporan → Budget Event**; contoh data sama dengan mockup Budget Monitoring (Event JFFF 2026, Bazaar UMKM 2026). Contoh dokumen: UM 0014 dan FPP 0007.
 
@@ -69,7 +69,6 @@ Jenis permintaan dana **Event** (UM, PJ, FPP) menarik budget event dari Alokasi 
 | `master/hak-approve.html` | `GET /master/hak-approve` | `master/hak-approve` |
 | `master/limit-outstanding.html` | `GET /master/limit-outstanding` | `master/limit-outstanding` |
 | `master/user-departemen.html` | `GET /master/user-departemen` | `master/user-departemen` |
-| `master/jenis-biaya.html` | `GET /master/jenis-biaya` | `master/jenis-biaya` |
 | `master/template-cetak.html` | `GET /master/template-cetak` | `master/template-cetak` |
 | `master/penomoran.html` | `GET /master/penomoran` (lihat saja) | `master/penomoran` |
 | `master/ubah-kepemilikan.html` | `GET /master/ubah-kepemilikan` | `master/ubah-kepemilikan` |

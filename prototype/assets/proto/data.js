@@ -91,11 +91,12 @@
       ] }
   ];
 
-  var jenisBiaya = [
-    { kd_jenis_biaya: 'JB01', nama: 'Alat Tulis & Perlengkapan Kantor', no_coa: '6201.001', aktif: true },
-    { kd_jenis_biaya: 'JB02', nama: 'Transportasi & Akomodasi', no_coa: '6202.001', aktif: true },
-    { kd_jenis_biaya: 'JB03', nama: 'Konsumsi & Jamuan', no_coa: '6203.001', aktif: true },
-    { kd_jenis_biaya: 'JB04', nama: 'Pemeliharaan & Perbaikan', no_coa: '6204.001', aktif: true }
+  // Master COA GL (milik GL, hanya dibaca): akun biaya yang bisa dipilih pada baris tanpa item budget.
+  var coaBiaya = [
+    { no_coa: '6201.001', nama: 'Biaya Alat Tulis & Perlengkapan Kantor', aktif: true },
+    { no_coa: '6202.001', nama: 'Biaya Transportasi & Akomodasi', aktif: true },
+    { no_coa: '6203.001', nama: 'Biaya Konsumsi & Jamuan', aktif: true },
+    { no_coa: '6204.001', nama: 'Biaya Pemeliharaan & Perbaikan', aktif: true }
   ];
 
   // User per departemen (um_fpp_user_departemen, dipakai bersama UM/PJ/FPP): wajib_proyek mewajibkan kd_proyek pada baris PJ / FPP;
@@ -197,7 +198,7 @@
 
   function pjDtl(urutan, plan, dpp, ppn, meterai, pph, coaPph, ket) {
     var b = budget.filter(function (x) { return x.no_budget_plan === plan; })[0];
-    return { urutan: urutan, no_budget_plan: plan, budget_allocation_id: null, nm_item_budget: b.nm_item, um_pengajuan_pr_id: null, kd_jenis_biaya: null,
+    return { urutan: urutan, no_budget_plan: plan, budget_allocation_id: null, nm_item_budget: b.nm_item, um_pengajuan_pr_id: null,
       no_coa: b.no_coa, kd_proyek: null, atas_nama: 'Vendor ' + urutan, no_kwitansi: 'KW-' + (100 + urutan), tgl_kwitansi: '2026-11-20',
       dpp: dpp, ppn: ppn, meterai: meterai, jumlah_akhir: dpp + ppn + meterai, pph: pph || 0, coa_pph: coaPph || null, keterangan: ket || null };
   }
@@ -253,9 +254,8 @@
   }];
 
   function fppDtl(urutan, jenis, dpp, ppn, meterai, ket) {
-    var jb = jenisBiaya.filter(function (x) { return x.kd_jenis_biaya === jenis; })[0];
-    var bp = budget.filter(function (x) { return x.no_budget_plan === (jenis === 'JB03' ? 'BP-NC-01' : 'BP-NC-03'); })[0]; // seed unit ber-Budget Monitoring: baris FPP wajib berisi item budget
-    return { urutan: urutan, no_budget_plan: bp.no_budget_plan, budget_allocation_id: null, nm_item_budget: bp.nm_item, kd_jenis_biaya: jenis, no_coa: bp.no_coa,
+    var bp = budget.filter(function (x) { return x.no_budget_plan === (jenis === '6203.001' ? 'BP-NC-01' : 'BP-NC-03'); })[0]; // seed unit ber-Budget Monitoring: baris FPP wajib berisi item budget
+    return { urutan: urutan, no_budget_plan: bp.no_budget_plan, budget_allocation_id: null, nm_item_budget: bp.nm_item, no_coa: bp.no_coa,
       kd_proyek: null, atas_nama: 'Supplier ' + urutan, nik_natura: null, no_faktur: 'INV-' + (500 + urutan), tgl_faktur: '2026-11-20',
       dpp: dpp, ppn: ppn, meterai: meterai, pph: 0, jumlah_akhir: dpp + ppn + meterai, keterangan: ket || null };
   }
@@ -277,23 +277,23 @@
   }
   var fppList = [
     submitted(fpp({ id: 1, no_fpp: 'FPP/SPCK/2026/11/0001', nik_pembuat: '11002', status: 'A0', tgl_fpp: '2026-11-30', keterangan: 'Pembayaran jasa fotografi dan videografi launching',
-      dtl: [fppDtl(1, 'JB04', 6000000, 660000, 0, 'Jasa fotografi'), fppDtl(2, 'JB03', 1000000, 110000, 0, 'Konsumsi tim produksi')] })),
+      dtl: [fppDtl(1, '6204.001', 6000000, 660000, 0, 'Jasa fotografi'), fppDtl(2, '6203.001', 1000000, 110000, 0, 'Konsumsi tim produksi')] })),
     submitted(fpp({ id: 2, no_fpp: 'FPP/SPCK/2026/11/0002', nik_pembuat: '11003', status: 'P0', tgl_fpp: '2026-11-27', keterangan: 'Pembayaran perbaikan AC kantor pemasaran',
-      dtl: [fppDtl(1, 'JB04', 10000000, 1100000, 10000, 'Servis dan penggantian kompresor')] }), '2026-11-28', '2026-11-30'),
+      dtl: [fppDtl(1, '6204.001', 10000000, 1100000, 10000, 'Servis dan penggantian kompresor')] }), '2026-11-28', '2026-11-30'),
     // Contoh FPP milik Pengaju (11001): selesai (dana sudah dibayar, ada PPh), menunggu verifikasi, dan draft.
     submitted(fpp({ id: 3, no_fpp: 'FPP/SPCK/2026/11/0003', status: 'S', tgl_fpp: '2026-11-10', keterangan: 'Pembayaran sewa sound system dan panggung open house Cluster Nava',
       template_cetak_id: 1, tgl_pajak_selesai: ts('2026-11-13', '10:00:00'), no_bukti: 'BK/SPCK/2611/0221', tgl_bukti: '2026-11-16',
       tgl_sinkron_terakhir: ts('2026-12-11', '08:00:00'),
-      dtl: [(function () { var l = fppDtl(1, 'JB04', 12000000, 1320000, 10000, 'Sewa sound system 2 hari'); l.pph = 240000; l.atas_nama = 'CV Gema Suara'; l.no_faktur = 'INV-2611-088'; return l; })(),
-        (function () { var l = fppDtl(2, 'JB03', 2500000, 275000, 0, 'Konsumsi pengunjung open house'); l.atas_nama = 'Dapur Nusantara'; l.no_faktur = 'INV-2611-102'; return l; })()] }),
+      dtl: [(function () { var l = fppDtl(1, '6204.001', 12000000, 1320000, 10000, 'Sewa sound system 2 hari'); l.pph = 240000; l.atas_nama = 'CV Gema Suara'; l.no_faktur = 'INV-2611-088'; return l; })(),
+        (function () { var l = fppDtl(2, '6203.001', 2500000, 275000, 0, 'Konsumsi pengunjung open house'); l.atas_nama = 'Dapur Nusantara'; l.no_faktur = 'INV-2611-102'; return l; })()] }),
       '2026-11-11', '2026-11-12'),
     submitted(fpp({ id: 4, no_fpp: 'FPP/SPCK/2026/11/0004', status: 'A1', tgl_fpp: '2026-11-26', keterangan: 'Pembayaran desain dan cetak brosur Cluster Nava',
-      dtl: [(function () { var l = fppDtl(1, 'JB04', 4500000, 495000, 10000, 'Desain dan cetak 2.000 brosur'); l.atas_nama = 'PT Cetak Prima'; return l; })()] }), '2026-11-27'),
+      dtl: [(function () { var l = fppDtl(1, '6204.001', 4500000, 495000, 10000, 'Desain dan cetak 2.000 brosur'); l.atas_nama = 'PT Cetak Prima'; return l; })()] }), '2026-11-27'),
     fpp({ id: 5, no_fpp: 'FPP/SPCK/2026/11/0005', status: 'N', tgl_fpp: '2026-11-29', keterangan: 'Pembayaran langganan iklan media sosial Desember',
-      dtl: [(function () { var l = fppDtl(1, 'JB04', 3000000, 330000, 0, 'Iklan media sosial 1 bulan'); l.atas_nama = 'PT Digital Kreasi'; return l; })()] }),
+      dtl: [(function () { var l = fppDtl(1, '6204.001', 3000000, 330000, 0, 'Iklan media sosial 1 bulan'); l.atas_nama = 'PT Digital Kreasi'; return l; })()] }),
     fpp({ id: 6, no_fpp: 'FPP/SPCK/2026/11/0006', status: 'X', tgl_fpp: '2026-11-20', keterangan: 'Pembayaran sewa tenda acara (dibatalkan, acara ditunda)',
       user_batal: '11001', tgl_batal: ts('2026-11-21', '10:30:00'),
-      dtl: [(function () { var l = fppDtl(1, 'JB04', 7500000, 825000, 10000, 'Sewa tenda 3 hari'); l.atas_nama = 'CV Tenda Jaya'; return l; })()] })
+      dtl: [(function () { var l = fppDtl(1, '6204.001', 7500000, 825000, 10000, 'Sewa tenda 3 hari'); l.atas_nama = 'CV Tenda Jaya'; return l; })()] })
   ];
 
   // Contoh UM jenis Event: budget ditarik dari alokasi event (bm_budget_allocation).
@@ -303,15 +303,15 @@
   // Jatuh tempo baru terisi saat Finance menyerahkan dana: UM yang belum diserahkan tidak punya jatuh tempo.
   umList.forEach(function (d) { if (!d.tgl_bukti || d.status === 'K0') d.tgl_jatuh_tempo = null; });
 
-  // Contoh FPP jenis Event (alokasi event) dan FPP Budget Menyusul (baris memakai jenis biaya; item budget dilengkapi kemudian).
+  // Contoh FPP jenis Event (alokasi event) dan FPP Budget Menyusul (baris memakai COA biaya; item budget dilengkapi kemudian).
   (function () {
     function ev(urutan, id, dpp, ppn, ket, atas) {
-      var a = alokasi.filter(function (x) { return x.budget_allocation_id === id; })[0], l = fppDtl(urutan, 'JB03', dpp, ppn, 0, ket);
+      var a = alokasi.filter(function (x) { return x.budget_allocation_id === id; })[0], l = fppDtl(urutan, '6203.001', dpp, ppn, 0, ket);
       l.no_budget_plan = a.no_budget_plan; l.budget_allocation_id = id; l.nm_item_budget = a.nm_event; l.no_coa = a.no_coa; l.atas_nama = atas; return l;
     }
     function bm(urutan, jenis, dpp, ppn, ket, atas) {
-      var jb = jenisBiaya.filter(function (x) { return x.kd_jenis_biaya === jenis; })[0], l = fppDtl(urutan, jenis, dpp, ppn, 0, ket);
-      l.no_budget_plan = null; l.budget_allocation_id = null; l.nm_item_budget = null; l.no_coa = jb.no_coa; l.atas_nama = atas; return l;
+      var l = fppDtl(urutan, jenis, dpp, ppn, 0, ket);
+      l.no_budget_plan = null; l.budget_allocation_id = null; l.nm_item_budget = null; l.no_coa = jenis; l.atas_nama = atas; return l;
     }
     fppList.push(
       submitted(fpp({ id: 7, no_fpp: 'FPP/SPCK/2026/11/0007', status: 'K0', jenis_permintaan_dana: 'EV', tgl_fpp: '2026-11-24', cek_pajak: false,
@@ -320,12 +320,12 @@
       submitted(fpp({ id: 8, no_fpp: 'FPP/SPCK/2026/11/0008', status: 'S', jenis_fpp: 'BM', tgl_fpp: '2026-11-12',
         keterangan: 'Pembayaran darurat perbaikan genset kantor pemasaran (budget menyusul)', tgl_pajak_selesai: ts('2026-11-14', '10:00:00'),
         no_bukti: 'BK/SPCK/2611/0230', tgl_bukti: '2026-11-17',
-        dtl: [bm(1, 'JB04', 6500000, 715000, 'Perbaikan genset dan ganti aki', 'CV Daya Teknik')] }), '2026-11-13', '2026-11-13'),
+        dtl: [bm(1, '6204.001', 6500000, 715000, 'Perbaikan genset dan ganti aki', 'CV Daya Teknik')] }), '2026-11-13', '2026-11-13'),
       submitted(fpp({ id: 9, no_fpp: 'FPP/SPCK/2026/11/0009', status: 'S', jenis_fpp: 'BM', tgl_fpp: '2026-11-05',
         keterangan: 'Pembayaran sewa kendaraan operasional mendadak (budget menyusul, sudah dilengkapi)', tgl_pajak_selesai: ts('2026-11-07', '10:00:00'),
         no_bukti: 'BK/SPCK/2611/0198', tgl_bukti: '2026-11-09',
         tgl_budget_lengkap: ts('2026-11-20', '09:00:00'), user_budget_lengkap: '11001',
-        dtl: [(function () { var l = bm(1, 'JB02', 3000000, 330000, 'Sewa mobil 3 hari', 'PT Trans Sewa'); var b = budget.filter(function (x) { return x.no_budget_plan === 'BP-NC-02'; })[0];
+        dtl: [(function () { var l = bm(1, '6202.001', 3000000, 330000, 'Sewa mobil 3 hari', 'PT Trans Sewa'); var b = budget.filter(function (x) { return x.no_budget_plan === 'BP-NC-02'; })[0];
           l.no_budget_plan = b.no_budget_plan; l.nm_item_budget = b.nm_item; return l; })()] }), '2026-11-06', '2026-11-06')
     );
   })();
@@ -442,14 +442,14 @@
   var seq = { um: umList.length, pj: pjList.length, fpp: fppList.length, jmu: jmuList.length, riwayat: riwayat.length, outbox: outbox.length, usage: usage.length, cetakLog: cetakLog.length, perpanjangan: perpanjangan.length, umpr: 1 };
 
   return {
-    versi: 10,
+    versi: 11,
     today: TODAY,
     peranUser: { Pengaju: '11001', Kabag: '10010', Verifikator: '10020', Admin: '10030' },
     db: {
       um: umList, pj: pjList, fpp: fppList, jmu: jmuList, riwayat: riwayat, penomoran: penomoran, usage: usage,
       cetakLog: cetakLog, outbox: outbox, perpanjangan: perpanjangan,
       master: { unit: unit, departemen: departemen, karyawan: karyawan, hakApprove: hakApprove, limit: limit, budget: budget, alokasi: alokasi, alokasiEvent: alokasiEvent, alokasiUnit: alokasiUnit,
-        pr: pr, jenisBiaya: jenisBiaya, userDepartemen: userDepartemen, template: template, kurs: kurs, konfig: konfig },
+        pr: pr, coa: coaBiaya, userDepartemen: userDepartemen, template: template, kurs: kurs, konfig: konfig },
       meta: { today: TODAY, seq: seq }
     }
   };
