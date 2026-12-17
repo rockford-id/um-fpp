@@ -32,12 +32,15 @@
     (d.dtl || []).forEach(function (l) { td += l.debet || 0; tk += l.kredit || 0; });
     var nol = function (v) { return v ? E(UI.uang(v, mu)) : '-'; };
     return '<h2 class="proto-cetak-sub">Jurnal</h2>' + C.tabel([
-      { h: 'Nama Perkiraan', f: function (l) { return E(l.nama_perkiraan || '-'); } },
       { h: 'No Perkiraan', f: function (l) { return E(l.no_coa || '-'); } },
+      { h: 'Nama Perkiraan', f: function (l) { return E(Proto.coaNama(l.no_coa) || '-'); } },
+      { h: 'Departemen', f: function (l) { return E(l.kd_departemen || '-'); } },
+      { h: 'Proyek', f: function (l) { return E(l.kd_proyek || '-'); } },
+      { h: 'Cluster', f: function (l) { return E(l.kd_cluster || '-'); } },
       { h: 'Debet', r: true, f: function (l) { return nol(l.debet); } },
       { h: 'Kredit', r: true, f: function (l) { return nol(l.kredit); } }
     ], d.dtl || [], [
-      { span: 2, label: 'Total', cells: [E(UI.uang(td, mu)), E(UI.uang(tk, mu))] }
+      { span: 5, label: 'Total', cells: [E(UI.uang(td, mu)), E(UI.uang(tk, mu))] }
     ], gaya) + '<p>Total debet ' + (Math.abs(td - tk) < 0.005 ? '=' : '≠') + ' total kredit (' + (Math.abs(td - tk) < 0.005 ? 'seimbang' : 'TIDAK seimbang') + ').</p>';
   }
   function boxes(d) { return [['Disetujui', ''], ['Dibukukan', ''], ['Diperiksa', ''], ['Disiapkan', C.namaAtau(d.created_by)]]; }

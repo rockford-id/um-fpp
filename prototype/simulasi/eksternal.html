@@ -18,7 +18,7 @@
     <div id="menunggu"></div>
   </section>
   <section class="ds-section">
-    <div class="ds-section-title"><i class="bi bi-send"></i> Data ke Auto Journal / Budget Monitoring <span class="ds-section-meta" id="outboxMeta"></span></div>
+    <div class="ds-section-title"><i class="bi bi-send"></i> Data yang ditulis ke Auto Journal / Budget Monitoring <span class="ds-section-meta" id="outboxMeta"></span></div>
     <div id="outbox"></div>
   </section>
 </template>
@@ -34,7 +34,6 @@
   var $ = function (id) { return document.getElementById(id); };
   var KOLEKSI = { UM: 'um', PJ: 'pj', FPP: 'fpp' };
   var DEFAULT_COA_PPH = '2102.003', TARIF_PPH = 0.02; // format COA sama dengan master (Utang PPh Pasal 23)
-  var OUTBOX_STATUS = { N: ['Menunggu kirim', 'warning'], Y: ['Terkirim', 'success'], E: ['Gagal', 'danger'] };
 
   function noDok(tipe, x) { return tipe === 'FPP' ? x.no_fpp : x.no_um; }
   function jumlahDok(tipe, x) { return tipe === 'UM' ? x.jumlah : tipe === 'PJ' ? x.total_pemakaian : x.jumlah_akhir; }
@@ -79,13 +78,12 @@
     ], rows, { empty: 'Tidak ada dokumen yang menunggu pihak luar' });
 
     var ob = d.outbox.slice().sort(function (a, b) { return b.id - a.id; });
-    $('outboxMeta').textContent = ob.length + ' kiriman';
+    $('outboxMeta').textContent = ob.length + ' data';
     $('outbox').innerHTML = UI.tabel([
       { label: '#', render: function (o) { return E(o.id); } },
       { label: 'Dokumen', render: function (o) { var x = Proto.dok(o.dokumen_tipe, o.dokumen_id); return E(o.dokumen_tipe) + ' ' + E(x ? noDok(o.dokumen_tipe, x) : o.dokumen_id); } },
       { label: 'Tujuan', render: function (o) { return E(o.tujuan === 'AJ' ? 'aj_* (Auto Journal)' : o.tujuan === 'BM' ? 'Budget Monitoring' : o.tujuan); } },
       { label: 'Kejadian', render: function (o) { return E(o.kejadian); } },
-      { label: 'Status', render: function (o) { var s = OUTBOX_STATUS[o.status] || [o.status, 'neutral']; return '<span class="ds-badge ds-badge-' + s[1] + '">' + E(s[0]) + '</span>'; } },
       { label: 'Dibuat', render: function (o) { return E(UI.waktu(o.created_at)); } }
     ], ob, { empty: 'Belum ada data terkirim' });
   }

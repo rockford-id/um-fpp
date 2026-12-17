@@ -217,7 +217,7 @@
           : bi ? E(bi.nm_item ? bi.no_budget_plan + ' — ' + bi.nm_item : UI.labelAlokasi(bi)) : '<span class="ds-badge ds-badge-warning">Belum dilengkapi</span>') + '</td>';
       }
       return '<tr data-dtl="' + i + '"><td>' + (i + 1) + '</td><td class="col-item">' + h + '</td>' + hm +
-        '<td class="proto-mono" id="coa_' + i + '">' + E(coaBaris(l) || '-') + '</td>' +
+        '<td class="proto-mono" id="coa_' + i + '" title="' + E(coaBaris(l) ? Proto.coaNama(coaBaris(l)) : '') + '">' + E(coaBaris(l) || '-') + '</td>' +
         '<td>' + inp('dtl-proyek', l.proyek, dis) + '</td><td>' + inp('dtl-atas', l.atas, dis) + '</td><td>' + inp('dtl-nofk', l.nofk, dis) + '</td>' +
         '<td class="col-tgl">' + inp('dtl-tglfk', l.tglfk, dis, 'date') + '</td>' +
         (nat ? '<td class="col-nik">' + sel('dtl-nik', opts(kary, l.nik, 'Pilih karyawan'), dis) + '</td>' : '') +
@@ -253,7 +253,7 @@
       var p = $('ppn_' + i), j = $('jml_' + i), c = $('coa_' + i);
       if (p) p.textContent = l.ppnOn ? UI.uang(l.ppnVal, m) : '';
       if (j) j.textContent = UI.uang(jml, m);
-      if (c) c.textContent = coaBaris(l) || '-';
+      if (c) { c.textContent = coaBaris(l) || '-'; c.title = coaBaris(l) ? Proto.coaNama(coaBaris(l)) : ''; }
     });
     $('totals').innerHTML = kartu('Total DPP', UI.uang(rapi(t.dpp), m)) + kartu('Total PPN', UI.uang(rapi(t.ppn), m)) + kartu('Total PPh', UI.uang(rapi(t.pph), m)) +
       kartu('Total Meterai', UI.uang(rapi(t.met), m)) + kartu('Jumlah Akhir', UI.uang(rapi(t.akhir), m));

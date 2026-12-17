@@ -240,7 +240,7 @@
         var c = !l.nm_item_budget && l.no_coa && (d.master.coa || []).filter(function (x) { return x.no_coa === l.no_coa; })[0];
         return esc(l.nm_item_budget || (c && c.nama) || l.keterangan || '-');
       } },
-      { label: 'COA', render: function (l) { return esc(l.no_coa || '-'); } },
+      { label: 'COA', render: function (l) { var n = l.no_coa && root.Proto.coaNama(l.no_coa); return esc(l.no_coa ? l.no_coa + (n && n !== l.no_coa ? ' — ' + n : '') : '-'); } },
       { label: 'Atas nama', render: function (l) { return esc(l.atas_nama || '-'); } },
       { label: 'DPP', render: function (l) { return numDok(l.dpp, doc.kd_mata_uang); } },
       { label: 'PPN', render: function (l) { return numDok(l.ppn, doc.kd_mata_uang); } },

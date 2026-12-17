@@ -183,7 +183,7 @@
       jumlah: 9600000, keperluan: 'Pembelian rak display dan lampu sorot showroom (PR SIPP)',
       no_bukti: 'BK/SPCK/2612/0010', tgl_bukti: '2026-12-08', kurs: 1,
       pr: [{ id: 1, sumber: 'SIPP', no_pr: pr[1].no_pr, tgl_pr: pr[1].tgl_pr, jumlah: pr[1].jumlah, data_pr: pr[1].baris }] }), '2026-11-30', '2026-12-01'),
-    // Terverifikasi (A) tetapi kiriman UM_VERIFIKASI ke Auto Journal gagal (lihat outbox): Kasbank belum bisa membuat BK.
+    // Terverifikasi (A): voucher sudah tertulis di Auto Journal, menunggu Kasbank membuat BK.
     submitted(um({ id: 11, no_um: 'UM/SPCK/MKT/202611/0011', nik_pembuat: '11002', status: 'A', tgl_pengajuan: '2026-11-30', tgl_jatuh_tempo: '2026-12-21',
       jumlah: 2500000, keperluan: 'Perjalanan dinas pameran properti Semarang', dtl: [dtlNP('BP-NC-02', 2500000)] }), '2026-12-01', '2026-12-02'),
     // Outstanding, PJ-nya sedang menunggu verifikasi (contoh tab "PJ UM" di Verifikasi Dokumen).
@@ -246,10 +246,10 @@
     keterangan: 'Penyelesaian UM/SPCK/MKT/202611/0009 (selisih 0)', pj_id: 3, um_pengajuan_id: 9, template_cetak_id: null,
     no_bukti_gl: 'GL/2611/0188', tgl_posting_gl: '2026-11-18', created_at: ts('2026-11-17', '10:00:00'), created_by: '10020',
     dtl: [
-      { urutan: 1, no_coa: '1105.002', nama_perkiraan: 'Uang Muka Karyawan', debet: 0, kredit: 5550000, keterangan: 'UM/SPCK/MKT/202611/0009' },
-      { urutan: 2, no_coa: '6102.001', nama_perkiraan: 'Biaya Perjalanan Dinas', debet: 5550000, kredit: 0, keterangan: 'DPP + PPN + meterai' },
-      { urutan: 3, no_coa: '2102.003', nama_perkiraan: 'Utang PPh Pasal 23', debet: 0, kredit: 100000, keterangan: 'PPh baris 1 (COA dari hasil Pengecekan Pajak)' },
-      { urutan: 4, no_coa: '6102.001', nama_perkiraan: 'Biaya Perjalanan Dinas', debet: 100000, kredit: 0, keterangan: 'Pasangan PPh baris 1' }
+      { urutan: 1, no_coa: '1105.002', kd_proyek: null, kd_departemen: 'MKT', kd_cluster: null, debet: 0, kredit: 5550000, keterangan: 'UM/SPCK/MKT/202611/0009' },
+      { urutan: 2, no_coa: '6102.001', kd_proyek: null, kd_departemen: 'MKT', kd_cluster: null, debet: 5550000, kredit: 0, keterangan: 'DPP + PPN + meterai' },
+      { urutan: 3, no_coa: '2102.003', kd_proyek: null, kd_departemen: 'MKT', kd_cluster: null, debet: 0, kredit: 100000, keterangan: 'PPh baris 1 (COA dari hasil Pengecekan Pajak)' },
+      { urutan: 4, no_coa: '6102.001', kd_proyek: null, kd_departemen: 'MKT', kd_cluster: null, debet: 100000, kredit: 0, keterangan: 'Pasangan PPh baris 1' }
     ]
   }];
 
@@ -419,15 +419,14 @@
     { id: 2, dokumen_tipe: 'UM', dokumen_id: 9, template_cetak_id: 1, cetakan_ke: 1, created_at: ts('2026-11-02', '15:00:00'), created_by: '11002' }
   ];
 
-  // Satu kiriman gagal sebagai contoh status galat (kartu "Outbox gagal", halaman Sinkronisasi).
+  // Log data yang ditulis langsung ke skema Auto Journal / Budget Monitoring (hanya untuk halaman Simulasi).
   var outbox = [{
     id: 1, dokumen_tipe: 'UM', dokumen_id: 11, tujuan: 'AJ', kejadian: 'UM_VERIFIKASI', idempotency_key: 'UM:11:UM_VERIFIKASI:1',
     payload: { voucher_app: 'UM', voucher_tipe: 'UM', voucher_no: 'UM/SPCK/MKT/202611/0011', voucher_key: '11:UM_VERIFIKASI:1', fg_destination: 'TAX', fg_pph: 'N', fg_bank: 'Y',
       kd_unit: 'SPCK', nik_pemohon: '11002', kd_mata_uang: 'IDR', jumlah: 2500000 },
-    status: 'E', percobaan: 3, error_terakhir: 'Timeout menghubungi layanan Auto Journal (HTTP 504).', hasil_ref: null,
-    created_at: ts('2026-12-02', '14:05:00'), terkirim_at: null
+    status: 'Y', percobaan: 1, error_terakhir: null, hasil_ref: 'AJ-V-1011',
+    created_at: ts('2026-12-02', '14:05:00'), terkirim_at: ts('2026-12-02', '14:05:00')
   }];
-  // Kiriman yang sudah sukses (status Y) sebagai contoh di Sinkronisasi / Simulasi.
   function terkirim(tipe, doc, kejadian, voucherTipe, flag, tgl, ref) {
     outbox.push({ id: outbox.length + 1, dokumen_tipe: tipe, dokumen_id: doc.id, tujuan: 'AJ', kejadian: kejadian, idempotency_key: tipe + ':' + doc.id + ':' + kejadian + ':1',
       payload: { voucher_app: tipe === 'FPP' ? 'FPP' : 'UM', voucher_tipe: voucherTipe, voucher_no: doc.no_um || doc.no_fpp || doc.no_jmu, voucher_key: doc.id + ':' + kejadian + ':1',
@@ -442,7 +441,7 @@
   var seq = { um: umList.length, pj: pjList.length, fpp: fppList.length, jmu: jmuList.length, riwayat: riwayat.length, outbox: outbox.length, usage: usage.length, cetakLog: cetakLog.length, perpanjangan: perpanjangan.length, umpr: 1 };
 
   return {
-    versi: 11,
+    versi: 12,
     today: TODAY,
     peranUser: { Pengaju: '11001', Kabag: '10010', Verifikator: '10020', Admin: '10030' },
     db: {

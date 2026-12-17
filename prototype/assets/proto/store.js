@@ -549,12 +549,13 @@
     var d = load();
     if (typeof pj === 'number') pj = dok('PJ', pj);
     var um = umDari(d, pj.um_pengajuan_id), r = [];
-    r.push({ no_coa: d.master.konfig.coa_umk || COA_UMK, nama_perkiraan: coaNama(d, COA_UMK), debet: 0, kredit: um ? um.jumlah : 0 });
-    pj.dtl.forEach(function (l) { r.push({ no_coa: l.no_coa, nama_perkiraan: coaNama(d, l.no_coa), debet: rapi(l.dpp + l.ppn + l.meterai), kredit: 0 }); });
+    var dim = function (l) { return { kd_proyek: (l && l.kd_proyek) || null, kd_departemen: pj.kd_departemen || null, kd_cluster: (l && l.kd_cluster) || null }; };
+    r.push(Object.assign({ no_coa: d.master.konfig.coa_umk || COA_UMK, debet: 0, kredit: um ? um.jumlah : 0 }, dim(null)));
+    pj.dtl.forEach(function (l) { r.push(Object.assign({ no_coa: l.no_coa, debet: rapi(l.dpp + l.ppn + l.meterai), kredit: 0 }, dim(l))); });
     pj.dtl.forEach(function (l) {
       if (!(l.pph > 0)) return;
-      r.push({ no_coa: l.coa_pph, nama_perkiraan: coaNama(d, l.coa_pph, true), debet: 0, kredit: l.pph });
-      r.push({ no_coa: l.no_coa, nama_perkiraan: coaNama(d, l.no_coa), debet: l.pph, kredit: 0 });
+      r.push(Object.assign({ no_coa: l.coa_pph, debet: 0, kredit: l.pph }, dim(l)));
+      r.push(Object.assign({ no_coa: l.no_coa, debet: l.pph, kredit: 0 }, dim(l)));
     });
     return r;
   }
@@ -564,7 +565,7 @@
       tgl_jmu: ctx.today, kd_mata_uang: pj.kd_mata_uang, kurs: um.kurs || d.master.kurs[pj.kd_mata_uang] || 1,
       keterangan: 'Penyelesaian ' + um.no_um + ' (selisih 0)', pj_id: pj.id, um_pengajuan_id: um.id, template_cetak_id: null,
       no_bukti_gl: null, tgl_posting_gl: null, created_at: ctx.now, created_by: ctx.user.nik,
-      dtl: baris.map(function (b, i) { return { urutan: i + 1, no_coa: b.no_coa, nama_perkiraan: b.nama_perkiraan, debet: b.debet, kredit: b.kredit, keterangan: null }; }) };
+      dtl: baris.map(function (b, i) { return { urutan: i + 1, no_coa: b.no_coa, kd_proyek: b.kd_proyek, kd_departemen: b.kd_departemen, kd_cluster: b.kd_cluster, debet: b.debet, kredit: b.kredit, keterangan: null }; }) };
     d.jmu.push(jmu);
     ctx.riwayat('JMU', jmu, 'SIMPAN', null, null, null);
     ctx.outbox('PJ', pj, 'AJ', 'PJ_JMU', { voucher_app: 'UM', voucher_tipe: 'JMU', voucher_no: um.no_um, fg_destination: 'GL', fg_pph: 'N', fg_bank: 'N',
@@ -1104,7 +1105,7 @@
     }
     return e;
   }
-  // Fungsi admin (master, ubah kepemilikan, outbox, template) ditolak untuk peran selain Admin.
+  // Fungsi admin (master, ubah kepemilikan, template) ditolak untuk peran selain Admin.
   function bukanAdmin(apa) { return peran() === 'Admin' ? null : { ok: false, error: apa + ' hanya dapat dilakukan oleh Admin; peran aktif Anda ' + peran() + '.' }; }
   // kunciLama: objek kunci baris yang diedit (null = tambah baru).
   function masterSimpan(nama, row, kunciLama) {
@@ -1165,16 +1166,6 @@
     save();
     return { ok: true };
   }
-  // Simulasi kirim ulang outbox gagal: baris E menjadi Y (terkirim; kode DBML N/Y/E).
-  function ulangOutbox(id) {
-    var ga = bukanAdmin('Kirim ulang outbox'); if (ga) return ga;
-    var d = load(), o = d.outbox.filter(function (x) { return x.id === id; })[0];
-    if (!o) return { ok: false, error: 'Baris outbox tidak ditemukan.' };
-    if (o.status !== 'E') return { ok: false, error: 'Hanya baris berstatus Gagal yang dapat dicoba ulang.' };
-    o.status = 'Y'; o.percobaan = (o.percobaan || 0) + 1; o.error_terakhir = null; o.terkirim_at = nowTs(); o.hasil_ref = 'RETRY-' + o.id;
-    save();
-    return { ok: true };
-  }
 
   var api = {
     init: init, reset: reset, db: db,
@@ -1182,7 +1173,7 @@
     today: today, setToday: setToday, nextNo: nextNo,
     simpanUM: simpanUM, simpanPJ: simpanPJ, hitungPJ: hitungPJ, simpanFPP: simpanFPP, lengkapiBudgetFPP: lengkapiBudgetFPP, alokasiEvent: alokasiEvent, jurnalJMU: jurnalJMU, cetak: cetak, terbilang: terbilang,
     setTemplateAktif: setTemplateAktif, aksi: aksi, dok: dok,
-    masterSimpan: masterSimpan, masterHapus: masterHapus, ubahKepemilikan: ubahKepemilikan, ulangOutbox: ulangOutbox,
+    masterSimpan: masterSimpan, masterHapus: masterHapus, ubahKepemilikan: ubahKepemilikan, coaNama: function (no) { return coaNama(load(), no); },
     limitInfo: limitInfo, sisaBudget: sisaBudget, statusLabel: statusLabel, umBelumPJ: umBelumPJ,
     TRANSISI: TRANSISI, TIPE: TIPE,
     // internal: dipakai perluasan (PJ/FPP/cetak) di store ini

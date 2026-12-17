@@ -184,7 +184,7 @@
       else h = sel('dtl-jb', opts(jbs, l.jb, 'Pilih COA'), dis);
       if (fg && !pb && b && !b.no_coa) h += sel('dtl-jb', opts(jbs, l.jb, 'Pilih COA'), dis);
       return '<tr data-dtl="' + i + '"><td>' + (i + 1) + '</td><td class="col-item">' + h + '</td>' +
-        '<td class="proto-mono" id="coa_' + i + '">' + E(coaBaris(l) || '-') + '</td>' +
+        '<td class="proto-mono" id="coa_' + i + '" title="' + E(coaBaris(l) ? Proto.coaNama(coaBaris(l)) : '') + '">' + E(coaBaris(l) || '-') + '</td>' +
         '<td>' + inp('dtl-proyek', l.proyek, dis) + '</td><td>' + inp('dtl-atas', l.atas, dis) + '</td><td>' + inp('dtl-kw', l.kw, dis) + '</td>' +
         '<td class="col-tgl">' + inp('dtl-tglkw', l.tglkw, dis, 'date') + '</td>' +
         '<td class="col-num">' + inp('dtl-dpp proto-right', l.dpp, dis, 'number', ' min="0" step="' + langkah() + '"') + '</td>' +
@@ -219,7 +219,7 @@
       var p = $('ppn_' + i), j = $('jml_' + i), c = $('coa_' + i);
       if (p) p.textContent = l.ppnOn ? UI.uang(l.ppnVal, m) : '';
       if (j) j.textContent = UI.uang(angka(l.dpp) + l.ppnVal + angka(l.met), m);
-      if (c) c.textContent = coaBaris(l) || '-';
+      if (c) { c.textContent = coaBaris(l) || '-'; c.title = coaBaris(l) ? Proto.coaNama(coaBaris(l)) : ''; }
     });
     $('totals').innerHTML = kartu('Jumlah UM', UI.uang(UMD.jumlah, m)) + kartu('Total DPP', UI.uang(h.total_dpp, m)) + kartu('Total PPN', UI.uang(h.total_ppn, m)) +
       kartu('Total Meterai', UI.uang(h.total_meterai, m)) + kartu('Total Pemakaian', UI.uang(h.total_pemakaian, m)) + kartu('Selisih', UI.uang(h.selisih, m), h.selisih < 0);

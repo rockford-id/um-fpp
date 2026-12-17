@@ -505,6 +505,7 @@ Dihapus dari sistem lama:
 23. `um_user_departemen` diganti nama menjadi `um_fpp_user_departemen` dan dipakai bersama UM, PJ dan FPP (`wajib_proyek`, `boleh_natura`); `fpp_user_departemen` dihapus.
 24. `um_jenis_biaya` dan `fpp_jenis_biaya` dihapus (beserta `kd_jenis_biaya` di baris PJ/FPP). Baris tanpa item budget (unit non budget monitoring, Capex, FPP Budget Menyusul) memilih COA langsung dari master COA GL; hasilnya disimpan di `no_coa`.
 25. Primary key memakai nama tabel tanpa prefix `um_`/`fpp_`/`um_fpp_` + `_id` (mis. `um_pengajuan.pengajuan_id`, `um_pengajuan_dtl.pengajuan_dtl_id`, `fpp_permohonan.permohonan_id`), bukan `id`, supaya tidak rancu saat query memakai alias. Kolom FK memakai nama yang sama dengan PK yang dirujuk (mis. `um_pengajuan_dtl.pengajuan_id`).
+26. `um_jmu_dtl`: tambah `kd_proyek`, `kd_departemen`, `kd_cluster` (varchar(20), nullable); `nama_perkiraan` dihapus (nama akun dibaca dari master COA saat tampil/cetak).
 
 **Keputusan saya untuk poin 13–14 (bisa dikoreksi):**
 - Budget Menyusul FPP dilengkapi oleh pemilik dokumen (bukan Finance) kapan saja setelah diajukan sampai selesai; sekali dilengkapi tidak bisa diubah di prototype.

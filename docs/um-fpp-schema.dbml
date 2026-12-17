@@ -216,7 +216,6 @@ Table um_jmu_dtl {
   jmu_id bigint [not null, ref: > um_jmu.jmu_id]
   urutan smallint [not null]
   no_coa varchar(30) [not null]
-  nama_perkiraan varchar(150)
   kd_proyek varchar(20)
   kd_departemen varchar(20)
   kd_cluster varchar(20)

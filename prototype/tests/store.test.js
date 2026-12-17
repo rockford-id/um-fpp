@@ -177,9 +177,8 @@ test('seed: dokumen contoh menutup semua status', () => {
   assert.throws(() => P.statusLabel('K0'), /tipe/);
   assert.equal(P.user().nik, '11001'); P.setPeran('Verifikator'); assert.equal(P.user().nik, '10020');
   assert.deepEqual([...new Set(d.um.map((u) => u.status))].sort(), ['A', 'A0', 'A1', 'K', 'RT', 'S', 'X']);
-  // outbox gagal menempel pada UM berstatus A; FPP yang sudah diajukan punya usage
-  const e = d.outbox.find((o) => o.status === 'E'); assert.equal(d.um.find((u) => u.id === e.dokumen_id).status, 'A');
-  assert.equal(e.payload.voucher_key, e.dokumen_id + ':UM_VERIFIKASI:1');
+  // tidak ada kiriman gagal: integrasi ditulis langsung ke skema AJ/BM
+  assert.ok(d.outbox.every((o) => o.status === 'Y'));
   // FPP Budget Menyusul yang belum dilengkapi belum memakai budget (usage 0)
   for (const f of d.fpp.filter((x) => x.status !== 'N' && x.status !== 'X')) assert.equal(d.usage.filter((u) => u.doc_app === 'FPP' && u.doc_no === f.no_fpp).reduce((s, u) => s + u.harga_total, 0), f.jenis_fpp === 'BM' && !f.tgl_budget_lengkap ? 0 : f.jumlah_akhir, f.no_fpp);
 });
@@ -466,15 +465,6 @@ test('ubah kepemilikan menulis riwayat; S/X ditolak; alasan wajib', () => {
   assert.equal(P.ubahKepemilikan('UM', 6, '11003', 'x').ok, false); // X
 });
 
-test('outbox seed memuat 1 baris gagal; coba ulang (Admin) menjadikannya terkirim Y', () => {
-  const e = P.db().outbox.filter((o) => o.status === 'E');
-  assert.equal(e.length, 1); assert.ok(e[0].error_terakhir);
-  P.setPeran('Admin');
-  assert.ok(P.ulangOutbox(e[0].id).ok);
-  assert.equal(P.db().outbox.find((o) => o.id === e[0].id).status, 'Y');
-  assert.equal(P.ulangOutbox(e[0].id).ok, false);
-});
-
 test('wajib_proyek di um_fpp_user_departemen: baris FPP dan PJ tanpa kd_proyek ditolak', () => {
   const dtl = (extra) => [{ no_budget_plan: 'BP-NC-04', dpp: 100_000, ppn: 0, meterai: 0, ...extra }];
   assert.ok(P.simpanFPP(fppDraft({ dtl: dtl() })).ok, 'flag mati: boleh tanpa proyek');
@@ -549,11 +539,11 @@ test('fungsi Admin ditolak untuk peran lain', () => {
   for (const p of ['Pengaju', 'Kabag', 'Verifikator']) {
     P.setPeran(p);
     for (const r of [P.masterSimpan('departemen', { kd_departemen: 'UJI', nama: 'Uji' }, null), P.masterHapus('departemen', { kd_departemen: 'MKT' }),
-      P.ubahKepemilikan('UM', 1, '11003', 'x'), P.ulangOutbox(1), P.setTemplateAktif('UM_PERMINTAAN', '2026-01')]) {
+      P.ubahKepemilikan('UM', 1, '11003', 'x'), P.setTemplateAktif('UM_PERMINTAAN', '2026-01')]) {
       assert.equal(r.ok, false); assert.match(r.error, /Admin/);
     }
   }
-  assert.ok(!P.db().master.departemen.some((x) => x.kd_departemen === 'UJI')); assert.equal(P.db().outbox.find((o) => o.id === 1).status, 'E');
+  assert.ok(!P.db().master.departemen.some((x) => x.kd_departemen === 'UJI'));
 });
 
 test('ubah kepemilikan: user baru harus anggota unit & departemen dokumen', () => {
