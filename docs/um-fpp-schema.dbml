@@ -64,7 +64,6 @@ Table um_pengajuan {
   no_bukti varchar(30)
   tgl_bukti date
   tgl_penyerahan date
-  tgl_posting_gl date
   tgl_sinkron_terakhir timestamp
 
   created_at timestamp [not null, default: `now()`]
@@ -161,7 +160,6 @@ Table um_pertanggungjawaban {
   no_bukti varchar(30) [note: 'BK/BM penyelesaian']
   tgl_bukti date
   tgl_penyerahan date
-  tgl_posting_gl date
   um_jmu_id bigint [ref: - um_jmu.id]
   tgl_sinkron_terakhir timestamp
 
@@ -210,7 +208,6 @@ Table um_jmu {
   keterangan text
   aj_voucher_id bigint [note: 'aj_voucher.voucher_id (Auto Journal, jalur GL)']
   no_bukti_gl varchar(30) [note: 'ditulis balik oleh job GL Auto Journal']
-  tgl_posting_gl date
   template_cetak_id bigint
   created_at timestamp [not null, default: `now()`]
   created_by varchar(20) [not null]
@@ -235,7 +232,7 @@ Table um_riwayat {
   id bigserial [pk]
   dokumen_tipe varchar(3) [not null, note: 'UM / PJ / JMU']
   dokumen_id bigint [not null]
-  aksi varchar(30) [not null, note: 'SIMPAN, AJUKAN, APPROVE, RETURN, BATAL, BK_DIBUAT, PENYERAHAN, POSTING_GL, VOID_BUKTI, PAJAK_SELESAI, PENYELESAIAN, PERPANJANGAN, UBAH_KEPEMILIKAN, CETAK']
+  aksi varchar(30) [not null, note: 'SIMPAN, AJUKAN, APPROVE, RETURN, BATAL, BK_DIBUAT, PENYERAHAN, VOID_BUKTI, PAJAK_SELESAI, PENYELESAIAN, PERPANJANGAN, UBAH_KEPEMILIKAN, CETAK']
   status_dari varchar(2)
   status_ke varchar(2)
   catatan text
@@ -423,7 +420,6 @@ Table fpp_permohonan {
   no_bukti varchar(30)
   tgl_bukti date
   tgl_penyerahan date
-  tgl_posting_gl date
   tgl_sinkron_terakhir timestamp
 
   created_at timestamp [not null, default: `now()`]

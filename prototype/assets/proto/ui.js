@@ -90,7 +90,6 @@
       add('Verifikasi Dokumen', doc.tgl_approve_verifikasi || ev.verif || r >= S('A'), infoEv(ev.verif, doc.user_approve_verifikasi, doc.tgl_approve_verifikasi));
       add('BK Finance', r >= S('K0'), kasbank());
       add('Dana Diserahkan', doc.tgl_penyerahan || r >= S('K'), doc.tgl_penyerahan ? 'Diserahkan ' + tgl(doc.tgl_penyerahan) : '');
-      add('Posting GL', doc.tgl_posting_gl, doc.tgl_posting_gl ? 'Posting ' + tgl(doc.tgl_posting_gl) : '');
     } else if (tipe === 'PJ') {
       add('Verifikasi', doc.tgl_approve_verifikasi || ev.verif || r >= S('P0'), infoEv(ev.verif, doc.user_approve_verifikasi, doc.tgl_approve_verifikasi));
       add('Cek Pajak', doc.tgl_pajak_selesai || r >= S('P'), doc.tgl_pajak_selesai ? 'Selesai ' + tgl(doc.tgl_pajak_selesai) : '');
@@ -104,7 +103,6 @@
         doc.tgl_pajak_selesai ? 'Selesai ' + tgl(doc.tgl_pajak_selesai) : '');
       add('BK Finance', r >= S('K0'), kasbank());
       add('Dana Diserahkan', doc.tgl_penyerahan || doc.status === 'S', doc.tgl_penyerahan ? 'Diserahkan ' + tgl(doc.tgl_penyerahan) : '');
-      add('Posting GL', doc.tgl_posting_gl, doc.tgl_posting_gl ? 'Posting ' + tgl(doc.tgl_posting_gl) : '');
     }
     // RT: langkah sebelum langkah tempat return = selesai (info tetap); langkah return = aktif; sisanya kosong.
     if (doc.status === 'RT') {
@@ -360,14 +358,13 @@
   };
   function aktifBadge(v) { return v ? '<span class="ds-badge ds-badge-success">Aktif</span>' : '<span class="ds-badge ds-badge-neutral">Nonaktif</span>'; }
   function yaTidak(v) { return v ? '<span class="ds-badge ds-badge-info">Ya</span>' : '<span class="ds-badge ds-badge-neutral">Tidak</span>'; }
-  // Saldo UM outstanding per (NIK, mata uang) pada akhir periode 'YYYY-MM'; unit dipisah untuk konsolidasi. Saldo GL = bagian yang sudah diposting.
+  // Saldo UM outstanding per (NIK, mata uang) pada akhir periode 'YYYY-MM'; unit dipisah untuk konsolidasi.
   function saldoPeriode(periode) {
     var akhir = akhirBulan(periode || root.Proto.today().slice(0, 7)), peta = {}, out = [];
     umOutstandingPada(akhir).forEach(function (x) {
       var k = x.nik_pemohon + '|' + x.kd_mata_uang, r = peta[k];
-      if (!r) { r = peta[k] = { nik: x.nik_pemohon, nama: nama(x.nik_pemohon), dept: deptNama(x.kd_departemen), kd_mata_uang: x.kd_mata_uang, saldo: 0, gl: 0, unit: {} }; out.push(r); }
+      if (!r) { r = peta[k] = { nik: x.nik_pemohon, nama: nama(x.nik_pemohon), dept: deptNama(x.kd_departemen), kd_mata_uang: x.kd_mata_uang, saldo: 0, unit: {} }; out.push(r); }
       r.saldo += x.jumlah; r.unit[x.kd_unit] = (r.unit[x.kd_unit] || 0) + x.jumlah;
-      if (x.tgl_posting_gl && String(x.tgl_posting_gl).slice(0, 10) <= akhir) r.gl += x.jumlah;
     });
     return out.sort(function (a, b) { return a.nik < b.nik ? -1 : a.nik > b.nik ? 1 : a.kd_mata_uang < b.kd_mata_uang ? -1 : 1; });
   }

@@ -370,7 +370,6 @@ test('FPP tanpa cek pajak langsung K0; dengan cek pajak P0 lalu SIM_PAJAK → K0
   assert.ok(as('Pengaju', 'FPP', b.id, 'SIM_BK').ok); assert.equal(getFPP(b.id).status, 'K0'); assert.ok(getFPP(b.id).no_bukti);
   assert.match(as('Verifikator', 'FPP', b.id, 'RETURN', { catatan: 'x' }).error, /Kasbank/);
   assert.ok(as('Pengaju', 'FPP', b.id, 'SIM_SERAH', { no_bukti: 'BK/F/1' }).ok); assert.equal(getFPP(b.id).status, 'S');
-  assert.ok(as('Pengaju', 'FPP', b.id, 'SIM_POSTING').ok); assert.equal(getFPP(b.id).tgl_posting_gl, '2026-12-11');
 });
 
 test('FPP: jumlah akhir > 0, usage dihapus saat Batal, Return lalu ajukan ulang tidak menggandakan usage', () => {

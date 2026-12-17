@@ -33,7 +33,7 @@
     filters: [{ key: 'periode', label: 'Periode', type: 'month', value: Proto.today().slice(0, 7) }],
     groupBy: 'kd_mata_uang',
     cols: [
-      { label: 'Saldo GL', key: 'gl', sum: true }, { label: 'NIK', key: 'nik' }, { label: 'Nama', key: 'nama' }, { label: 'Mata Uang', key: 'kd_mata_uang' },
+      { label: 'NIK', key: 'nik' }, { label: 'Nama', key: 'nama' }, { label: 'Mata Uang', key: 'kd_mata_uang' },
       { label: 'Saldo Outstanding', key: 'saldo', sum: true }
     ],
     rows: function (f) { return UI.saldoPeriode(f.periode); }

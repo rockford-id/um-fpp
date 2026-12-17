@@ -52,8 +52,6 @@
       a.push(btn('serah', tipe, x, 'bi-cash-coin', 'Dana diserahkan', x.no_bukti ? 'ds-btn-primary' : 'ds-btn-secondary'));
       if (x.no_bukti) a.push(btn('void', tipe, x, 'bi-x-octagon', 'Void bukti', 'ds-btn-danger'));
     }
-    var perluPosting = !x.tgl_posting_gl && ((tipe === 'UM' && (s === 'K0' || s === 'K')) || (tipe !== 'UM' && (s === 'K0' || (s === 'S' && (x.tgl_penyerahan || x.um_jmu_id)))));
-    if (perluPosting) a.push(btn('posting', tipe, x, 'bi-journal-check', 'Posting GL'));
     return a;
   }
   function menunggu(d) {
@@ -156,7 +154,6 @@
     if (a === 'pajak') modalPajak(tipe, id, st);
     else if (a === 'serah') modalSerah(tipe, id, st);
     else if (a === 'bk') jalankan(tipe, id, 'SIM_BK', { statusDiharapkan: st }, 'Bukti Kasbank untuk ' + noDok(tipe, x) + ' dibuat.');
-    else if (a === 'posting') jalankan(tipe, id, 'SIM_POSTING', { statusDiharapkan: st }, 'Posting GL ' + noDok(tipe, x) + ' dicatat.');
     else if (a === 'void') {
       Portal.confirm({ title: 'Void bukti?', message: 'Bukti ' + x.no_bukti + ' untuk ' + noDok(tipe, x) + ' akan di-void. ' + (tipe === 'UM' ? 'UM kembali ke Terverifikasi menunggu BK baru.' : 'Dokumen tetap Menunggu Kasbank sampai bukti baru dibuat.'), variant: 'danger' }).then(function (ok) {
         if (ok) jalankan(tipe, id, 'SIM_VOID', { statusDiharapkan: st }, 'Bukti di-void.');

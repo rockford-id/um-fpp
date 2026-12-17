@@ -132,7 +132,7 @@ Contoh query:
 | `RT` | Dikembalikan ke pengaju | Kabag / Verifikator (Return) |
 | `X` | Batal | Pengaju (hanya dari `N`, `A0`, `RT`) |
 
-Posting GL (Kasbank Entry Accounting / Posting GL) **bukan status**. Langkah ini dicatat sebagai `tgl_posting_gl` dari sinkron dan tampil di tracker.
+Posting GL (Kasbank Entry Accounting / Posting GL) **bukan status** dan tidak disimpan di dokumen UM/PJ/FPP (keputusan 18). Hanya `um_jmu.tgl_posting_gl` yang dicatat, karena JMU langsung lewat jalur GL.
 
 **PJ UM (`um_pertanggungjawaban.status`)**
 
@@ -193,8 +193,8 @@ Pengaju mengubah `tgl_jatuh_tempo` UM berstatus `K`. Tanggal baru tidak boleh se
 
 Setiap layar detail menampilkan `.ds-stepper`. Setiap langkah menunjukkan siapa dan kapan; untuk langkah Kasbank juga no bukti dan tanggal, plus waktu sinkron terakhir.
 
-- **UM:** Diajukan · Approve Kabag · Verifikasi Dokumen · BK Finance · Dana Diserahkan · Posting GL. Lalu bagian PJ: Diajukan · Approve Kabag · Verifikasi · Cek Pajak · Penyelesaian (BK/BM/JMU) · Selesai.
-- **FPP:** Diajukan · Approve Kabag · Verifikasi · Cek Pajak (atau "dilewati") · BK Finance · Dana Diserahkan · Posting GL.
+- **UM:** Diajukan · Approve Kabag · Verifikasi Dokumen · BK Finance · Dana Diserahkan. Lalu bagian PJ: Diajukan · Approve Kabag · Verifikasi · Cek Pajak · Penyelesaian (BK/BM/JMU) · Selesai.
+- **FPP:** Diajukan · Approve Kabag · Verifikasi · Cek Pajak (atau "dilewati") · BK Finance · Dana Diserahkan.
 
 ## 7. Aturan penting
 
@@ -452,7 +452,7 @@ prototype/
 | Transaksi | lap_tran_um | Tgl penyerahan | No Bukti, Tgl Bukti, No UM, Nama, Jumlah, Status |
 | JMU | lap_jmu | Periode | No JMU, Tgl JMU, Unit, No UM, Jumlah, Keperluan |
 | Batal | lap_um_batal | Bulan, tahun | Bagian UM & FPP: No, Tgl Pengajuan, Tgl Batal, NIK, Nama, Bagian, Mata Uang, Jumlah, Keperluan |
-| Saldo Bulanan | lap_bln | Periode | Saldo GL, lalu NIK, Nama, Mata Uang, Saldo Outstanding |
+| Saldo Bulanan | lap_bln | Periode | Saldo GL (saldo buku besar akun UM, dibaca dari GL), lalu NIK, Nama, Mata Uang, Saldo Outstanding |
 | Konsolidasi | lap_um_out_konsol | Periode | NIK, Nama, Bagian, kolom per unit (dinamis), Saldo Outstanding (per mata uang) |
 
 `lap_um_sb` digabung ke laporan di atas lewat filter status. Tombol Ekspor Excel di prototype hanya memunculkan toast.
@@ -501,6 +501,7 @@ Dihapus dari sistem lama:
 15. PJ disimpan terpisah dari pengajuan: `um_pertanggungjawaban` (header) dan `um_pertanggungjawaban_dtl` (rincian). Di portal v1 header PJ berupa kolom `*_pengembalian` di `um_trx_um` dan rinciannya di `um_dtl_um`. Alasan: status, approver, bukti BK/BM PJ berbeda dari pencairan UM, dan PJ yang dibatalkan tetap tersimpan (maks. 1 PJ aktif per UM).
 16. Kolom waktu memakai `timestamp` tanpa zona (bukan `timestamptz`). Zona waktu aplikasi (`APP_TIMEZONE`) dan koneksi database dikunci ke `Asia/Jakarta`.
 17. `nik_pembuat` (yang meng-entry) dan `nik_pemohon` ("Diminta oleh") tetap dua kolom di `um_pengajuan`, `um_pertanggungjawaban` dan `fpp_permohonan`, walau saat ini isinya selalu sama, supaya fitur "UM untuk orang lain" seperti portal v1 (`nik_pengaju` / `no_induk_request`) bisa dibuka lagi tanpa ubah skema.
+18. `tgl_posting_gl` dihapus dari `um_pengajuan`, `um_pertanggungjawaban`, `fpp_permohonan`; tracker UM/FPP berakhir di "Dana Diserahkan". Tetap ada di `um_jmu`.
 
 **Keputusan saya untuk poin 13–14 (bisa dikoreksi):**
 - Budget Menyusul FPP dilengkapi oleh pemilik dokumen (bukan Finance) kapan saja setelah diajukan sampai selesai; sekali dilengkapi tidak bisa diubah di prototype.
@@ -510,7 +511,7 @@ Dihapus dari sistem lama:
 - UM Pembelian memakai budget PR, tanpa memilih item dan tanpa menulis usage.
 - Budget dicatat saat Ajukan; PJUM menggantikan usage UM saat PJ selesai; melebihi sisa budget diblokir.
 - Jenis permintaan dana tetap wajib walaupun unit tidak memakai budget monitoring (untuk laporan).
-- Posting GL dicatat sebagai tanggal, bukan status.
+- Posting GL tidak dicatat di dokumen UM/PJ/FPP (hanya `um_jmu.tgl_posting_gl`).
 - Tabel pendukung dibuat per awalan. Nomor diberikan saat simpan pertama. PJ memakai nomor UM.
 - Limit outstanding diblokir, dihitung atas pemohon.
 - Pengaju bisa membatalkan dari `N`/`A0`/`RT`. Verifikator bisa Return selama Kasbank belum membuat bukti.
