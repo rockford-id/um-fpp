@@ -688,7 +688,7 @@
 
   // FPP Budget Menyusul: pemilik melengkapi item budget per baris setelah FPP diajukan (status A0 s/d S, bukan RT/X).
   // Dicek seperti FPP berbudget (jenis dana, alokasi event, sisa); usage FPP + outbox BUDGET_FPP ditulis saat itu. COA baris tidak berubah.
-  var STATUS_LENGKAPI = ['A0', 'A1', 'P0', 'K0', 'S'];
+  var STATUS_LENGKAPI = ['A0', 'A1']; // wajib lengkap sebelum Verifikasi Dokumen
   function lengkapiBudgetFPP(id, refs) {
     var d = load(), u = user();
     function gagal(m) { return { ok: false, error: m, errors: [m] }; }
@@ -698,7 +698,7 @@
     if (doc.nik_pembuat !== u.nik && doc.nik_pemohon !== u.nik) return gagal('Dokumen ini bukan milik Anda.');
     if (doc.fg_budget_monitoring !== 'Y' || doc.jenis_fpp !== 'BM') return gagal('Hanya FPP jenis Budget Menyusul yang dilengkapi budgetnya.');
     if (doc.tgl_budget_lengkap) return gagal('Budget FPP ini sudah dilengkapi.');
-    if (STATUS_LENGKAPI.indexOf(doc.status) < 0) return gagal('Budget dapat dilengkapi setelah FPP diajukan (bukan draft, dikembalikan, atau batal).');
+    if (STATUS_LENGKAPI.indexOf(doc.status) < 0) return gagal('Budget dilengkapi setelah FPP diajukan dan sebelum diverifikasi (status Menunggu Kabag / Menunggu Verifikasi).');
     refs = refs || [];
     if (refs.length !== doc.dtl.length) return gagal('Item budget wajib dipilih untuk setiap baris.');
     var e = [], baru = doc.dtl.map(function (l, i) {
@@ -863,7 +863,7 @@
         { dari: ['A0'], ke: 'A1', peran: ['Kabag'], kolom: 'approve_kabag', cek: function (doc, o, ctx) { return bukanApprover(doc, ctx); } },
         { dari: ['A1'], peran: ['Verifikator'], kolom: 'approve_verifikasi',
           ke: function (doc, o) { return cekPajak(doc, o) ? 'P0' : 'K0'; },
-          cek: function (doc, o, ctx) { return cekBudgetFPP(ctx.d, doc); },
+          cek: function (doc, o, ctx) { return doc.jenis_fpp === 'BM' && !doc.tgl_budget_lengkap ? 'Budget Menyusul belum dilengkapi pemilik FPP; Return atau minta pemilik melengkapi dulu.' : cekBudgetFPP(ctx.d, doc); },
           efek: function (doc, o, ctx) {
             doc.cek_pajak = cekPajak(doc, o);
             var v = dataVoucher('FPP', doc);

@@ -52,13 +52,14 @@
       });
       var usage = d.usage.filter(function (u) { return rinci.some(function (a) { return a.budget_allocation_id === u.budget_allocation_id; }); });
       var st = h.status === 'A' ? '<span class="ds-badge ds-badge-success">A — Approved</span>' : '<span class="ds-badge ds-badge-warning">N — Menunggu approval</span>';
-      var pakai = dipakai ? '<span class="ds-badge ds-badge-info">Bisa dipakai ' + E(unitLogin) + ' hari ini</span>' : '<span class="ds-badge ds-badge-neutral">Tidak bisa dipakai ' + E(unitLogin) + '</span>';
+      var pakai = dipakai ? 'Ya' : 'Tidak';
       return '<section class="ds-section">' +
-        '<div class="ds-section-title"><i class="bi bi-calendar-event"></i> ' + E(h.no_allocation) + ' — ' + E(h.nm_allocation) + ' <span class="ds-section-meta">' + st + ' ' + pakai + '</span></div>' +
+        '<div class="ds-section-title"><i class="bi bi-calendar-event"></i> ' + E(h.no_allocation) + ' — ' + E(h.nm_allocation) + ' <span class="ds-section-meta">' + st + '</span></div>' +
         '<dl class="ds-dl">' +
           '<dt>Tipe</dt><dd>Event</dd><dt>Mst unit pemilik</dt><dd>' + E(h.kd_mst_unit) + '</dd>' +
           '<dt>Periode pemakaian</dt><dd>' + E(UI.tgl(h.periode_start)) + ' s/d ' + E(UI.tgl(h.periode_end)) + '</dd>' +
           '<dt>Tanggal event</dt><dd>' + E(UI.tgl(h.event_start)) + ' s/d ' + E(UI.tgl(h.event_end)) + '</dd>' +
+          '<dt>Bisa dipakai ' + E(unitLogin) + ' hari ini</dt><dd>' + pakai + '</dd>' +
           '<dt>Unit pengguna</dt><dd>' + E(pengguna.join(', ') || '— (hanya unit di bawah ' + h.kd_mst_unit + ')') + '</dd>' +
           '<dt>Budget / Realisasi / Sisa</dt><dd>' + rp(total) + ' / ' + rp(real) + ' / ' + rp(total - real) + '</dd>' +
         '</dl>' +

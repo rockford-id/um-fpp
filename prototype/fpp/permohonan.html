@@ -71,7 +71,7 @@
         if (r.fg_budget_monitoring !== 'Y') return '<span class="proto-muted">-</span>';
         if (r.jenis_fpp !== 'BM') return 'Budget';
         var belum = !r.tgl_budget_lengkap && r.status !== 'N' && r.status !== 'X';
-        return 'Budget Menyusul' + (belum ? ' <span class="ds-badge ds-badge-warning">Belum dilengkapi</span>' : r.tgl_budget_lengkap ? ' <span class="ds-badge ds-badge-success">Lengkap</span>' : '');
+        return 'Budget Menyusul';
       } },
       { label: 'Mata Uang', key: 'kd_mata_uang' },
       { label: 'Jumlah Akhir', align: 'right', render: function (r) { return '<span class="proto-mono">' + UI.esc(UI.uang(r.jumlah_akhir, r.kd_mata_uang)) + '</span>'; } },

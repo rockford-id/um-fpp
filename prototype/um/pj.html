@@ -59,7 +59,7 @@
       { label: 'Mata Uang', key: 'kd_mata_uang' },
       { label: 'Jumlah', align: 'right', render: function (u) { return mono(UI.uang(u.jumlah, u.kd_mata_uang)); } },
       { label: 'Jatuh Tempo', render: function (u) {
-        return E(UI.tgl(u.tgl_jatuh_tempo)) + (u.tgl_jatuh_tempo < t ? ' <span class="ds-badge ds-badge-danger">Lewat jatuh tempo</span>' : '');
+        return u.tgl_jatuh_tempo < t ? '<span class="proto-neg" title="Lewat jatuh tempo">' + E(UI.tgl(u.tgl_jatuh_tempo)) + '</span>' : E(UI.tgl(u.tgl_jatuh_tempo));
       } },
       { label: 'Aksi', render: function (u) { return pengaju ? '<a class="ds-btn ds-btn-primary" href="pj-form.html?um=' + u.id + '"><i class="bi bi-journal-check"></i><span>Buat PJ</span></a>' : ''; } }
     ], perlu, { empty: 'Tidak ada UM yang perlu dipertanggungjawabkan' });

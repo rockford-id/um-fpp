@@ -317,14 +317,13 @@
       submitted(fpp({ id: 7, no_fpp: 'FPP/SPCK/2026/11/0007', status: 'K0', jenis_permintaan_dana: 'EV', tgl_fpp: '2026-11-24', cek_pajak: false,
         keterangan: 'Pembayaran pelunasan tenant & dekor Bazaar UMKM 2026',
         dtl: [ev(1, 'BA-BZR-01', 8000000, 880000, 'Pelunasan dekor area tenant', 'CV Dekorindo Kreasi')] }), '2026-11-25', '2026-11-26'),
-      submitted(fpp({ id: 8, no_fpp: 'FPP/SPCK/2026/11/0008', status: 'S', jenis_fpp: 'BM', tgl_fpp: '2026-11-12',
-        keterangan: 'Pembayaran darurat perbaikan genset kantor pemasaran (budget menyusul)', tgl_pajak_selesai: ts('2026-11-14', '10:00:00'),
-        no_bukti: 'BK/SPCK/2611/0230', tgl_bukti: '2026-11-17',
-        dtl: [bm(1, '6204.001', 6500000, 715000, 'Perbaikan genset dan ganti aki', 'CV Daya Teknik')] }), '2026-11-13', '2026-11-13'),
+      submitted(fpp({ id: 8, no_fpp: 'FPP/SPCK/2026/11/0008', status: 'A1', jenis_fpp: 'BM', tgl_fpp: '2026-11-28',
+        keterangan: 'Pembayaran darurat perbaikan genset kantor pemasaran (budget menyusul)',
+        dtl: [bm(1, '6204.001', 6500000, 715000, 'Perbaikan genset dan ganti aki', 'CV Daya Teknik')] }), '2026-11-30'),
       submitted(fpp({ id: 9, no_fpp: 'FPP/SPCK/2026/11/0009', status: 'S', jenis_fpp: 'BM', tgl_fpp: '2026-11-05',
         keterangan: 'Pembayaran sewa kendaraan operasional mendadak (budget menyusul, sudah dilengkapi)', tgl_pajak_selesai: ts('2026-11-07', '10:00:00'),
         no_bukti: 'BK/SPCK/2611/0198', tgl_bukti: '2026-11-09',
-        tgl_budget_lengkap: ts('2026-11-20', '09:00:00'), user_budget_lengkap: '11001',
+        tgl_budget_lengkap: ts('2026-11-06', '09:00:00'), user_budget_lengkap: '11001',
         dtl: [(function () { var l = bm(1, '6202.001', 3000000, 330000, 'Sewa mobil 3 hari', 'PT Trans Sewa'); var b = budget.filter(function (x) { return x.no_budget_plan === 'BP-NC-02'; })[0];
           l.no_budget_plan = b.no_budget_plan; l.nm_item_budget = b.nm_item; return l; })()] }), '2026-11-06', '2026-11-06')
     );
@@ -368,7 +367,7 @@
     if (d.no_bukti) rw('FPP', d.id, 'BK_DIBUAT', 'K0', 'K0', 'KASBANK', ts(d.tgl_bukti, '09:30:00'), d.no_bukti, 'KASBANK');
     if (d.status === 'S' && d.tgl_bukti) rw('FPP', d.id, 'PENYERAHAN', 'K0', 'S', 'KASBANK', ts(d.tgl_bukti, '13:00:00'), d.no_bukti, 'KASBANK');
     if (d.status === 'X') rw('FPP', d.id, 'BATAL', 'N', 'X', d.user_batal, d.tgl_batal, null, 'FPP');
-    if (d.tgl_budget_lengkap) rw('FPP', d.id, 'LENGKAPI_BUDGET', d.status, d.status, d.user_budget_lengkap, d.tgl_budget_lengkap, d.dtl.map(function (l) { return l.nm_item_budget; }).join('; '), 'FPP');
+    if (d.tgl_budget_lengkap) rw('FPP', d.id, 'LENGKAPI_BUDGET', 'A1', 'A1', d.user_budget_lengkap, d.tgl_budget_lengkap, d.dtl.map(function (l) { return l.nm_item_budget; }).join('; '), 'FPP');
   });
   // Contoh Perpanjangan UM dan Ubah Kepemilikan.
   var perpanjangan = [{ id: 1, um_pengajuan_id: 4, tgl_jatuh_tempo_lama: '2026-12-14', tgl_jatuh_tempo_baru: '2026-12-21',
@@ -441,7 +440,7 @@
   var seq = { um: umList.length, pj: pjList.length, fpp: fppList.length, jmu: jmuList.length, riwayat: riwayat.length, outbox: outbox.length, usage: usage.length, cetakLog: cetakLog.length, perpanjangan: perpanjangan.length, umpr: 1 };
 
   return {
-    versi: 12,
+    versi: 13,
     today: TODAY,
     peranUser: { Pengaju: '11001', Kabag: '10010', Verifikator: '10020', Admin: '10030' },
     db: {

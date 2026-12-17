@@ -213,7 +213,7 @@
     if (ti) {
       var tot = S.dtl.reduce(function (s, l) { return s + angka(l.jumlah); }, 0), jml = angka(S.jumlah), sama = Math.abs(tot - jml) < 0.005;
       ti.innerHTML = 'Total rincian: <b>' + E(UI.uang(tot, S.kd_mata_uang)) + '</b> dari Jumlah <b>' + E(UI.uang(jml, S.kd_mata_uang)) + '</b> ' +
-        (sama ? '<span class="ds-badge ds-badge-success">Sama</span>' : '<span class="ds-badge ds-badge-danger">Belum sama</span>');
+        (sama ? '' : '<span class="proto-neg">(belum sama)</span>');
       var kurs = Proto.db().master.kurs[S.kd_mata_uang] || 1;
       S.dtl.forEach(function (l, i) {
         var c = $('sisa_' + i); if (!c) return;

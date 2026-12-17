@@ -296,7 +296,7 @@ Isi cetakan mengikuti cetakan lama (§10). Varian kotak tanda tangan per departe
 | Jenis FPP | Saat entry | Setelah diajukan |
 |---|---|---|
 | **Budget** | Setiap baris wajib memilih item budget (sesuai jenis permintaan dana) | Usage FPP ditulis saat Ajukan |
-| **Budget Menyusul** | Baris memakai COA biaya yang dipilih dari master COA GL, tanpa item budget | Pemilik melengkapi item budget per baris (status A0 s/d S). Dicek seperti FPP Budget (jenis dana, budget event, sisa); usage FPP ditulis saat itu. COA baris tidak berubah |
+| **Budget Menyusul** | Baris memakai COA biaya yang dipilih dari master COA GL, tanpa item budget | Pemilik melengkapi item budget per baris setelah diajukan dan **sebelum Verifikasi Dokumen** (status A0/A1); Verifikator tidak bisa memverifikasi FPP Budget Menyusul yang belum dilengkapi. Dicek seperti FPP Budget (jenis dana, budget event, sisa); usage FPP ditulis saat itu. COA baris tidak berubah |
 
 **Jenis UM** (khusus pengajuan UM):
 
@@ -506,6 +506,7 @@ Dihapus dari sistem lama:
 24. `um_jenis_biaya` dan `fpp_jenis_biaya` dihapus (beserta `kd_jenis_biaya` di baris PJ/FPP). Baris tanpa item budget (unit non budget monitoring, Capex, FPP Budget Menyusul) memilih COA langsung dari master COA GL; hasilnya disimpan di `no_coa`.
 25. Primary key memakai nama tabel tanpa prefix `um_`/`fpp_`/`um_fpp_` + `_id` (mis. `um_pengajuan.pengajuan_id`, `um_pengajuan_dtl.pengajuan_dtl_id`, `fpp_permohonan.permohonan_id`), bukan `id`, supaya tidak rancu saat query memakai alias. Kolom FK memakai nama yang sama dengan PK yang dirujuk (mis. `um_pengajuan_dtl.pengajuan_id`).
 26. `um_jmu_dtl`: tambah `kd_proyek`, `kd_departemen`, `kd_cluster` (varchar(20), nullable); `nama_perkiraan` dihapus (nama akun dibaca dari master COA saat tampil/cetak).
+27. FPP Budget Menyusul wajib dilengkapi sebelum Verifikasi Dokumen (hanya saat status A0/A1). FPP tidak bisa selesai dengan budget belum lengkap.
 
 **Keputusan saya untuk poin 13–14 (bisa dikoreksi):**
 - Budget Menyusul FPP dilengkapi oleh pemilik dokumen (bukan Finance) kapan saja setelah diajukan sampai selesai; sekali dilengkapi tidak bisa diubah di prototype.

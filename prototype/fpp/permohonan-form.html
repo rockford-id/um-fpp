@@ -214,7 +214,7 @@
       if (kolMenyusul) {
         var bi = budgetItem(l);
         hm = '<td class="col-item">' + (lk ? sel('dtl-ref', opts(items, l.ref, S.jenis_permintaan_dana === 'EV' ? 'Pilih alokasi event' : 'Pilih item budget'), '')
-          : bi ? E(bi.nm_item ? bi.no_budget_plan + ' — ' + bi.nm_item : UI.labelAlokasi(bi)) : '<span class="ds-badge ds-badge-warning">Belum dilengkapi</span>') + '</td>';
+          : bi ? E(bi.nm_item ? bi.no_budget_plan + ' — ' + bi.nm_item : UI.labelAlokasi(bi)) : '<span class="proto-muted">Belum dipilih</span>') + '</td>';
       }
       return '<tr data-dtl="' + i + '"><td>' + (i + 1) + '</td><td class="col-item">' + h + '</td>' + hm +
         '<td class="proto-mono" id="coa_' + i + '" title="' + E(coaBaris(l) ? Proto.coaNama(coaBaris(l)) : '') + '">' + E(coaBaris(l) || '-') + '</td>' +
